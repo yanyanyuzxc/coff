@@ -2,8 +2,10 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { CommandLayout } from "@/components/layout/CommandLayout";
+import { authStorage } from "@/hooks/use-auth";
+import Login from "./pages/Login";
 import Index from "./pages/Index";
 import Dashboard from "./pages/Dashboard";
 import Users from "./pages/Users";
@@ -27,6 +29,18 @@ import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
+function RequireAuth({ children }: { children: React.ReactNode }) {
+  return authStorage.isLoggedIn() ? <>{children}</> : <Navigate to="/login" replace />;
+}
+
+function ProtectedPage({ children }: { children: React.ReactNode }) {
+  return (
+    <RequireAuth>
+      <CommandLayout>{children}</CommandLayout>
+    </RequireAuth>
+  );
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -34,135 +48,32 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <Routes>
+          <Route
+            path="/login"
+            element={
+              authStorage.isLoggedIn() ? <Navigate to="/dashboard" replace /> : <Login />
+            }
+          />
           <Route path="/" element={<Index />} />
-          <Route
-            path="/dashboard"
-            element={
-              <CommandLayout>
-                <Dashboard />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/users"
-            element={
-              <CommandLayout>
-                <Users />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/merchants"
-            element={
-              <CommandLayout>
-                <Merchants />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/supply"
-            element={
-              <CommandLayout>
-                <Supply />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/supply/bom"
-            element={
-              <CommandLayout>
-                <SupplyBOM />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/supply/sku"
-            element={
-              <CommandLayout>
-                <SupplySKU />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/supply/dashboard"
-            element={
-              <CommandLayout>
-                <SupplyDashboard />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/supply/request"
-            element={
-              <CommandLayout>
-                <SupplyRequest />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/supply/push"
-            element={
-              <CommandLayout>
-                <SupplyPush />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/supply/adjust"
-            element={
-              <CommandLayout>
-                <SupplyAdjust />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/supply/hq-warehouse"
-            element={
-              <CommandLayout>
-                <SupplyHQWarehouse />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/supply/store-inventory"
-            element={
-              <CommandLayout>
-                <SupplyStoreInventory />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/marketing"
-            element={
-              <CommandLayout>
-                <Marketing />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/finance"
-            element={
-              <CommandLayout>
-                <Finance />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <CommandLayout>
-                <SettingsPage />
-              </CommandLayout>
-            }
-          />
-          <Route
-            path="/orders"
-            element={
-              <CommandLayout>
-                <OrderCenter />
-              </CommandLayout>
-            }
-          />
+
+          {/* 受保护路由 */}
+          <Route path="/dashboard" element={<ProtectedPage><Dashboard /></ProtectedPage>} />
+          <Route path="/users" element={<ProtectedPage><Users /></ProtectedPage>} />
+          <Route path="/merchants" element={<ProtectedPage><Merchants /></ProtectedPage>} />
+          <Route path="/supply" element={<ProtectedPage><Supply /></ProtectedPage>} />
+          <Route path="/supply/bom" element={<ProtectedPage><SupplyBOM /></ProtectedPage>} />
+          <Route path="/supply/sku" element={<ProtectedPage><SupplySKU /></ProtectedPage>} />
+          <Route path="/supply/dashboard" element={<ProtectedPage><SupplyDashboard /></ProtectedPage>} />
+          <Route path="/supply/request" element={<ProtectedPage><SupplyRequest /></ProtectedPage>} />
+          <Route path="/supply/push" element={<ProtectedPage><SupplyPush /></ProtectedPage>} />
+          <Route path="/supply/adjust" element={<ProtectedPage><SupplyAdjust /></ProtectedPage>} />
+          <Route path="/supply/hq-warehouse" element={<ProtectedPage><SupplyHQWarehouse /></ProtectedPage>} />
+          <Route path="/supply/store-inventory" element={<ProtectedPage><SupplyStoreInventory /></ProtectedPage>} />
+          <Route path="/marketing" element={<ProtectedPage><Marketing /></ProtectedPage>} />
+          <Route path="/finance" element={<ProtectedPage><Finance /></ProtectedPage>} />
+          <Route path="/settings" element={<ProtectedPage><SettingsPage /></ProtectedPage>} />
+          <Route path="/orders" element={<ProtectedPage><OrderCenter /></ProtectedPage>} />
+
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

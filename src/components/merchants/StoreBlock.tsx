@@ -1,8 +1,6 @@
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Tables } from "@/integrations/supabase/types";
-
-export type StoreData = Tables<"stores">;
+import { StoreData } from "@/hooks/use-stores";
 
 interface StoreBlockProps {
   store?: StoreData;
@@ -25,7 +23,7 @@ export function StoreBlock({ store, isAddButton, onClick }: StoreBlockProps) {
 
   if (!store) return null;
 
-  const statusColor = {
+  const statusColor: Record<string, string> = {
     active: "bg-green-500",
     inactive: "bg-gray-500",
     renovating: "bg-yellow-500",
@@ -42,8 +40,8 @@ export function StoreBlock({ store, isAddButton, onClick }: StoreBlockProps) {
       )}
     >
       {/* 状态指示灯 */}
-      <div className={cn("absolute top-3 right-3 w-2.5 h-2.5 rounded-full", statusColor[store.status])} />
-      
+      <div className={cn("absolute top-3 right-3 w-2.5 h-2.5 rounded-full", statusColor[store.status] ?? "bg-gray-500")} />
+
       {/* 门店名称 */}
       <span className="text-sm font-bold text-foreground text-center leading-tight">
         {store.name}

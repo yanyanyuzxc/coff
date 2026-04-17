@@ -1,43 +1,35 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { StoreKPIHeader } from "@/components/merchants/StoreKPIHeader";
-import { StoreBlock, StoreData } from "@/components/merchants/StoreBlock";
+import { StoreBlock } from "@/components/merchants/StoreBlock";
 import { StoreDetailDrawer } from "@/components/merchants/StoreDetailDrawer";
 import { JoinApplications } from "@/components/merchants/JoinApplications";
 import { toast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  useStores,
+  useCreateStore,
+  useUpdateStore,
+  useUpdateStoreStatus,
+  useDeleteStore,
+  useJoinApplications,
+  type StoreData,
+} from "@/hooks/use-stores";
 
 export default function Merchants() {
-  const [stores, setStores] = useState<StoreData[]>([]);
-  const [loading, setLoading] = useState(true);
   const [selectedStore, setSelectedStore] = useState<StoreData | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("matrix");
-  const [pendingAppCount, setPendingAppCount] = useState(0);
 
-  useEffect(() => {
-    fetchStores();
-  }, []);
-
-  const fetchStores = async () => {
-    try {
-      const { data, error } = await supabase
-        .from("stores")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      setStores(data || []);
-    } catch (error) {
-      console.error("Error fetching stores:", error);
-      toast({ title: "加载失败", description: "无法获取门店数据", variant: "destructive" });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const totalStores = stores.length;
-  const activeStores = stores.filter((s) => s.status === "active").length;
+  const { stores, loading, activeCount, totalCount } = useStores();
+  const createStore = useCreateStore();
+  const updateStore = useUpdateStore();
+  const updateStoreStatus = useUpdateStoreStatus();
+  const deleteStore = useDeleteStore();
+  const { data: applicationsData } = useJoinApplications();
+  const pendingAppCount = (applicationsData?.items ?? []).filter(
+    (a) => a.status === "pending_contact" || a.status === "submitted"
+  ).length;
 
   const handleStoreClick = (store: StoreData) => {
     setSelectedStore(store);
@@ -45,76 +37,109 @@ export default function Merchants() {
   };
 
   const handleAddStore = () => {
+    // 打开一个空白门店表单（新建模式）
     const newStore: StoreData = {
-      id: crypto.randomUUID(),
+      id: "",
       name: "新门店",
       status: "inactive",
       address: "",
-      contact_phone: "",
-      head_barista: "",
-      coffee_machine_model: "",
-      grinder_model: "",
-      store_description: "",
-      store_message: "",
+      contactPhone: "",
+      headBarista: "",
+      coffeeMachineModel: "",
+      grinderModel: "",
+      storeDescription: "",
+      storeMessage: "",
       longitude: 0,
       latitude: 0,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
     setSelectedStore(newStore);
     setDrawerOpen(true);
   };
 
-  const handleSave = async (store: StoreData) => {
-    try {
-      const exists = stores.find((s) => s.id === store.id);
-      if (exists) {
-        const { error } = await supabase
-          .from("stores")
-          .update({
-            name: store.name, address: store.address, contact_phone: store.contact_phone,
-            status: store.status, head_barista: store.head_barista,
-            coffee_machine_model: store.coffee_machine_model, grinder_model: store.grinder_model,
-            store_description: store.store_description, store_message: store.store_message,
-            longitude: store.longitude, latitude: store.latitude,
-          })
-          .eq("id", store.id);
-        if (error) throw error;
-        setStores((prev) => prev.map((s) => (s.id === store.id ? store : s)));
-      } else {
-        const { data, error } = await supabase
-          .from("stores")
-          .insert({
-            name: store.name, address: store.address, contact_phone: store.contact_phone,
-            status: store.status, head_barista: store.head_barista,
-            coffee_machine_model: store.coffee_machine_model, grinder_model: store.grinder_model,
-            store_description: store.store_description, store_message: store.store_message,
-            longitude: store.longitude, latitude: store.latitude,
-          })
-          .select()
-          .single();
-        if (error) throw error;
-        if (data) setStores((prev) => [data, ...prev]);
-      }
-      toast({ title: "保存成功", description: `门店 ${store.name} 已更新` });
-      setDrawerOpen(false);
-    } catch (error) {
-      console.error("Error saving store:", error);
-      toast({ title: "保存失败", description: "无法保存门店数据", variant: "destructive" });
+  const handleSave = (store: StoreData) => {
+    const isNew = !store.id;
+
+    if (isNew) {
+      createStore.mutate(
+        {
+          name: store.name,
+          status: store.status,
+          address: store.address,
+          contactPhone: store.contactPhone,
+          headBarista: store.headBarista,
+          coffeeMachineModel: store.coffeeMachineModel,
+          grinderModel: store.grinderModel,
+          storeDescription: store.storeDescription,
+          storeMessage: store.storeMessage,
+          longitude: store.longitude,
+          latitude: store.latitude,
+        },
+        {
+          onSuccess: () => {
+            toast({ title: "保存成功", description: `门店 ${store.name} 已创建` });
+            setDrawerOpen(false);
+          },
+          onError: () => {
+            toast({ title: "保存失败", description: "无法创建门店", variant: "destructive" });
+          },
+        },
+      );
+    } else {
+      updateStore.mutate(
+        {
+          storeId: store.id,
+          payload: {
+            name: store.name,
+            address: store.address,
+            contactPhone: store.contactPhone,
+            headBarista: store.headBarista,
+            coffeeMachineModel: store.coffeeMachineModel,
+            grinderModel: store.grinderModel,
+            storeDescription: store.storeDescription,
+            storeMessage: store.storeMessage,
+            longitude: store.longitude,
+            latitude: store.latitude,
+          },
+        },
+        {
+          onSuccess: () => {
+            toast({ title: "保存成功", description: `门店 ${store.name} 已更新` });
+            setDrawerOpen(false);
+          },
+          onError: () => {
+            toast({ title: "保存失败", description: "无法保存门店数据", variant: "destructive" });
+          },
+        },
+      );
     }
   };
 
-  const handleDelete = async (id: string) => {
-    try {
-      const { error } = await supabase.from("stores").delete().eq("id", id);
-      if (error) throw error;
-      setStores((prev) => prev.filter((s) => s.id !== id));
-      toast({ title: "删除成功", description: "门店已删除" });
-      setDrawerOpen(false);
-    } catch (error) {
-      console.error("Error deleting store:", error);
-      toast({ title: "删除失败", description: "无法删除门店", variant: "destructive" });
-    }
+  const handleDelete = (id: string) => {
+    deleteStore.mutate(id, {
+      onSuccess: () => {
+        toast({ title: "删除成功", description: "门店已删除" });
+        setDrawerOpen(false);
+      },
+      onError: () => {
+        toast({ title: "删除失败", description: "无法删除门店", variant: "destructive" });
+      },
+    });
+  };
+
+  const handleStatusChange = (storeId: string, status: string) => {
+    updateStoreStatus.mutate(
+      { storeId, status },
+      {
+        onSuccess: () => {
+          toast({ title: "状态已更新" });
+        },
+        onError: () => {
+          toast({ title: "状态更新失败", variant: "destructive" });
+        },
+      },
+    );
   };
 
   const handleNavigateToStore = (storeId: string) => {
@@ -138,7 +163,7 @@ export default function Merchants() {
 
   return (
     <div className="h-full flex flex-col gap-6 p-2 overflow-auto bg-background">
-      <StoreKPIHeader totalStores={totalStores} openStores={activeStores} />
+      <StoreKPIHeader totalStores={totalCount} openStores={activeCount} />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
         <TabsList className="w-fit">
@@ -163,7 +188,9 @@ export default function Merchants() {
         </TabsContent>
 
         <TabsContent value="applications" className="flex-1 mt-4">
-          <JoinApplications onNavigateToStore={handleNavigateToStore} onPendingCountChange={setPendingAppCount} />
+          <JoinApplications
+            onNavigateToStore={handleNavigateToStore}
+          />
         </TabsContent>
       </Tabs>
 
@@ -173,6 +200,7 @@ export default function Merchants() {
         onOpenChange={setDrawerOpen}
         onSave={handleSave}
         onDelete={handleDelete}
+        onStatusChange={handleStatusChange}
       />
     </div>
   );

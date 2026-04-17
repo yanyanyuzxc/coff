@@ -1,134 +1,343 @@
-import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { Tables } from "@/integrations/supabase/types";
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import request from '@/lib/request'
 
-export type StoreData = Tables<"stores">;
+// ─── 门店相关类型 ───────────────────────────────────────────────────
 
-interface StoresState {
-  stores: StoreData[];
-  loading: boolean;
-  activeStores: StoreData[];
-  totalCount: number;
-  activeCount: number;
+export interface StoreData {
+  id: string
+  name: string
+  status: string
+  address: string
+  contactPhone: string
+  headBarista: string
+  coffeeMachineModel: string
+  grinderModel: string
+  storeDescription: string
+  storeMessage: string
+  longitude: number
+  latitude: number
+  createdAt: string
+  updatedAt: string
 }
 
-export function useStores(): StoresState {
-  const [stores, setStores] = useState<StoreData[]>([]);
-  const [loading, setLoading] = useState(true);
+interface StoreListResponse {
+  total: number
+  page: number
+  pageSize: number
+  items: StoreData[]
+}
 
-  useEffect(() => {
-    async function fetchStores() {
-      const { data, error } = await supabase
-        .from("stores")
-        .select("*")
-        .order("created_at", { ascending: false });
+interface StoreOverviewResponse {
+  totalStores: number
+  activeStores: number
+}
 
-      if (!error && data) {
-        setStores(data);
-      }
-      setLoading(false);
-    }
-    fetchStores();
-  }, []);
+interface StoreDailySummaryResponse {
+  todayOrders: number
+  todayOrdersChange: number
+  todayRevenue: number
+  todayRevenueChange: number
+  avgServingTime: number
+  completionRate: number
+}
 
-  const activeStores = stores.filter(s => s.status === "active");
+export interface CreateStorePayload {
+  name: string
+  status?: string
+  address?: string
+  contactPhone?: string
+  headBarista?: string
+  coffeeMachineModel?: string
+  grinderModel?: string
+  storeDescription?: string
+  storeMessage?: string
+  longitude?: number
+  latitude?: number
+}
+
+export interface UpdateStorePayload {
+  name?: string
+  address?: string
+  contactPhone?: string
+  headBarista?: string
+  coffeeMachineModel?: string
+  grinderModel?: string
+  storeDescription?: string
+  storeMessage?: string
+  longitude?: number
+  latitude?: number
+}
+
+// ─── 账号相关类型 ───────────────────────────────────────────────────
+
+export interface StoreAccount {
+  id: string
+  phone: string
+  role: string
+  enabled: boolean
+  storeId: string
+}
+
+interface LoginLogResponse {
+  time: string
+  account: string
+  ip: string
+  result: string
+}
+
+interface LoginLogListResponse {
+  total: number
+  page: number
+  pageSize: number
+  items: LoginLogResponse[]
+}
+
+// ─── 加盟申请相关类型 ────────────────────────────────────────────────
+
+export type AppStatus = 'pending_contact' | 'invited' | 'submitted' | 'completed'
+
+export interface JoinApplication {
+  id: string
+  phone: string
+  status: AppStatus
+  user_id: string | null
+  store_id: string | null
+  store_name: string | null
+  store_address: string | null
+  store_location_lat: number | null
+  store_location_lng: number | null
+  store_front_photo: string | null
+  store_interior_photo: string | null
+  business_intro: string | null
+  review_notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+interface JoinApplicationListResponse {
+  total: number
+  page: number
+  pageSize: number
+  items: JoinApplication[]
+  pending_count: number
+}
+
+// ─── 门店列表 Hook ──────────────────────────────────────────────────
+
+export function useStores() {
+  const query = useQuery({
+    queryKey: ['stores'],
+    queryFn: () => request.get<StoreListResponse>('/stores'),
+  })
+
+  const stores = query.data?.items ?? []
+  const activeStores = stores.filter((s) => s.status === 'active')
 
   return {
     stores,
-    loading,
+    loading: query.isLoading,
+    isError: query.isError,
     activeStores,
     totalCount: stores.length,
     activeCount: activeStores.length,
-  };
+  }
 }
 
-// 获取随机门店名称（用于模拟数据）
+// ─── 门店概览（KPI Header 用）──────────────────────────────────────
+
+export function useStoreOverview() {
+  return useQuery({
+    queryKey: ['stores', 'overview'],
+    queryFn: () => request.get<StoreOverviewResponse>('/stores/overview'),
+  })
+}
+
+// ─── 门店当日汇总 ────────────────────────────────────────────────────
+
+export function useStoreDailySummary(storeId: string | undefined) {
+  return useQuery({
+    queryKey: ['stores', storeId, 'daily-summary'],
+    queryFn: () => request.get<StoreDailySummaryResponse>(`/stores/${storeId}/daily-summary`),
+    enabled: !!storeId,
+  })
+}
+
+// ─── 创建门店 ────────────────────────────────────────────────────────
+
+export function useCreateStore() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: CreateStorePayload) =>
+      request.post<StoreData>('/stores', payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['stores'] })
+    },
+  })
+}
+
+// ─── 更新门店基础信息 ────────────────────────────────────────────────
+
+export function useUpdateStore() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ storeId, payload }: { storeId: string; payload: UpdateStorePayload }) =>
+      request.put<StoreData>(`/stores/${storeId}`, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['stores'] })
+    },
+  })
+}
+
+// ─── 更新门店状态 ────────────────────────────────────────────────────
+
+export function useUpdateStoreStatus() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ storeId, status }: { storeId: string; status: string }) =>
+      request.patch<{ id: string; status: string }>(`/stores/${storeId}/status`, { status }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['stores'] })
+    },
+  })
+}
+
+// ─── 删除门店 ────────────────────────────────────────────────────────
+
+export function useDeleteStore() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (storeId: string) => request.delete<void>(`/stores/${storeId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['stores'] })
+    },
+  })
+}
+
+// ─── 门店账号列表 ────────────────────────────────────────────────────
+
+export function useStoreAccounts(storeId: string | undefined) {
+  return useQuery({
+    queryKey: ['stores', storeId, 'accounts'],
+    queryFn: () => request.get<StoreAccount[]>(`/stores/${storeId}/accounts`),
+    enabled: !!storeId,
+  })
+}
+
+// ─── 创建门店账号 ────────────────────────────────────────────────────
+
+export function useCreateStoreAccount() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ storeId, phone }: { storeId: string; phone: string }) =>
+      request.post<StoreAccount>(`/stores/${storeId}/accounts`, { phone }),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['stores', variables.storeId, 'accounts'] })
+    },
+  })
+}
+
+// ─── 切换账号启用状态 ────────────────────────────────────────────────
+
+export function useToggleAccountEnabled() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      storeId,
+      accountId,
+      enabled,
+    }: {
+      storeId: string
+      accountId: string
+      enabled: boolean
+    }) =>
+      request.patch<{ id: string; enabled: boolean }>(
+        `/stores/${storeId}/accounts/${accountId}/enabled`,
+        { enabled },
+      ),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['stores', variables.storeId, 'accounts'] })
+    },
+  })
+}
+
+// ─── 重置账号密码 ────────────────────────────────────────────────────
+
+export function useResetAccountPassword() {
+  return useMutation({
+    mutationFn: ({ storeId, accountId }: { storeId: string; accountId: string }) =>
+      request.post<void>(`/stores/${storeId}/accounts/${accountId}/reset-password`, {}),
+  })
+}
+
+// ─── 登录日志 ────────────────────────────────────────────────────────
+
+export function useStoreLoginLogs(storeId: string | undefined) {
+  return useQuery({
+    queryKey: ['stores', storeId, 'login-logs'],
+    queryFn: () =>
+      request.get<LoginLogListResponse>(`/stores/${storeId}/login-logs`, {
+        params: { page: 1, pageSize: 20 },
+      }),
+    enabled: !!storeId,
+  })
+}
+
+// ─── 加盟申请列表 ────────────────────────────────────────────────────
+
+export function useJoinApplications() {
+  return useQuery({
+    queryKey: ['join-applications'],
+    queryFn: () =>
+      request.get<JoinApplicationListResponse>('/join-applications', {
+        params: { page: 1, pageSize: 50 },
+      }),
+  })
+}
+
+// ─── 发送邀请 ────────────────────────────────────────────────────────
+
+export function useSendInvite() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (applicationId: string) =>
+      request.post<{ status: string; phone: string; application_id: string }>(
+        `/join-applications/${applicationId}/invite`,
+        {},
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['join-applications'] })
+    },
+  })
+}
+
+// ─── 审批通过 ────────────────────────────────────────────────────────
+
+export function useApproveApplication() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      applicationId,
+      reviewNotes,
+    }: {
+      applicationId: string
+      reviewNotes?: string
+    }) =>
+      request.post<{
+        application_id: string
+        application_status: string
+        store_id: string
+        store_name: string
+      }>(`/join-applications/${applicationId}/approve`, { review_notes: reviewNotes }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['join-applications'] })
+      queryClient.invalidateQueries({ queryKey: ['stores'] })
+    },
+  })
+}
+
+// ─── 工具函数 ────────────────────────────────────────────────────────
+
 export function getRandomStoreName(stores: StoreData[]): string {
-  if (stores.length === 0) return "门店";
-  return stores[Math.floor(Math.random() * stores.length)].name;
-}
-
-// 订单统计 hook (含昨日同时段对比)
-interface OrderStats {
-  todayCount: number;
-  todayRevenue: number;
-  yesterdayCount: number;
-  yesterdayRevenue: number;
-  loading: boolean;
-}
-
-function calcTrend(today: number, yesterday: number): number {
-  if (yesterday === 0) return today > 0 ? 100 : 0;
-  return Math.round(((today - yesterday) / yesterday) * 1000) / 10;
-}
-
-export function useOrderStats(): OrderStats & { revenueTrend: number; countTrend: number } {
-  const [stats, setStats] = useState<OrderStats>({
-    todayCount: 0,
-    todayRevenue: 0,
-    yesterdayCount: 0,
-    yesterdayRevenue: 0,
-    loading: true,
-  });
-
-  useEffect(() => {
-    async function fetchStats() {
-      const now = new Date();
-      const todayStart = new Date(now);
-      todayStart.setHours(0, 0, 0, 0);
-
-      // 昨日同时段: 昨日0点 ~ 昨日此刻
-      const yesterdayStart = new Date(todayStart);
-      yesterdayStart.setDate(yesterdayStart.getDate() - 1);
-      const yesterdaySameTime = new Date(now);
-      yesterdaySameTime.setDate(yesterdaySameTime.getDate() - 1);
-
-      const [todayRes, yesterdayRes] = await Promise.all([
-        supabase
-          .from("orders")
-          .select("total_amount")
-          .gte("created_at", todayStart.toISOString())
-          .lte("created_at", now.toISOString())
-          .neq("status", "cancelled"),
-        supabase
-          .from("orders")
-          .select("total_amount")
-          .gte("created_at", yesterdayStart.toISOString())
-          .lte("created_at", yesterdaySameTime.toISOString())
-          .neq("status", "cancelled"),
-      ]);
-
-      const todayData = todayRes.data || [];
-      const yesterdayData = yesterdayRes.data || [];
-
-      setStats({
-        todayCount: todayData.length,
-        todayRevenue: todayData.reduce((sum, o) => sum + Number(o.total_amount), 0),
-        yesterdayCount: yesterdayData.length,
-        yesterdayRevenue: yesterdayData.reduce((sum, o) => sum + Number(o.total_amount), 0),
-        loading: false,
-      });
-    }
-
-    fetchStats();
-
-    const channel = supabase
-      .channel("orders-stats")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "orders" },
-        () => fetchStats()
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
-
-  return {
-    ...stats,
-    revenueTrend: calcTrend(stats.todayRevenue, stats.yesterdayRevenue),
-    countTrend: calcTrend(stats.todayCount, stats.yesterdayCount),
-  };
+  if (stores.length === 0) return '门店'
+  return stores[Math.floor(Math.random() * stores.length)].name
 }

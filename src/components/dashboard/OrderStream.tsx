@@ -1,16 +1,7 @@
-import { useEffect, useState, useRef } from "react";
+import { useRef, useEffect, useState } from "react";
 import { Activity, Coffee, Clock } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { supabase } from "@/integrations/supabase/client";
-
-interface OrderWithStore {
-  id: string;
-  status: string;
-  created_at: string;
-  total_amount: number;
-  items: any;
-  store_name: string;
-}
+import { cn, formatTimeHMS } from "@/lib/utils";
+import { useOrderStream } from "@/hooks/use-dashboard";
 
 const statusConfig: Record<string, { label: string; color: string }> = {
   pending: { label: "待接单", color: "text-yellow-400" },
@@ -18,61 +9,21 @@ const statusConfig: Record<string, { label: string; color: string }> = {
 };
 
 export function OrderStream() {
-  const [orders, setOrders] = useState<OrderWithStore[]>([]);
+  const { data } = useOrderStream();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [isAutoScroll, setIsAutoScroll] = useState(true);
 
-  const fetchOrders = async () => {
-    const { data, error } = await supabase
-      .from("orders")
-      .select(`id, status, created_at, total_amount, items, stores!inner(name)`)
-      .in("status", ["pending", "making"])
-      .order("created_at", { ascending: false })
-      .limit(30);
-
-    if (!error && data) {
-      setOrders(data.map((order: any) => ({
-        id: order.id,
-        status: order.status,
-        created_at: order.created_at,
-        total_amount: order.total_amount,
-        items: order.items,
-        store_name: order.stores?.name || "未知门店",
-      })));
-    }
-  };
-
-  useEffect(() => { fetchOrders(); }, []);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel("orders-realtime")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders" }, () => fetchOrders())
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders" }, (payload) => {
-        const updated = payload.new as any;
-        if (updated.status === "making") {
-          setOrders(prev => prev.map(o => o.id === updated.id ? { ...o, status: "making" } : o));
-        } else {
-          setOrders(prev => prev.filter(o => o.id !== updated.id));
-        }
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, []);
+  const orders = data?.items ?? [];
 
   useEffect(() => {
     if (isAutoScroll && scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [orders, isAutoScroll]);
 
-  const formatTime = (dateStr: string) =>
-    new Date(dateStr).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-
-  const getItemsSummary = (items: any) => {
-    if (!items || !Array.isArray(items)) return "—";
+  const getItemsSummary = (items: { productName: string; quantity: number }[]) => {
+    if (!items || items.length === 0) return "—";
     const grouped = new Map<string, number>();
-    items.forEach((i: any) => {
-      const name = i.name || i.product_name || "商品";
-      grouped.set(name, (grouped.get(name) || 0) + (i.quantity || 1));
+    items.forEach((i) => {
+      grouped.set(i.productName, (grouped.get(i.productName) || 0) + i.quantity);
     });
     return Array.from(grouped.entries()).map(([name, qty]) => `${name}×${qty}`).join(" ");
   };
@@ -109,16 +60,16 @@ export function OrderStream() {
                 className="flex items-center gap-2 px-2 py-1.5 rounded text-xs transition-all duration-500 border border-border/50 bg-card"
               >
                 <span className="numeric text-muted-foreground w-16 flex-shrink-0">
-                  {formatTime(order.created_at)}
+                  {formatTimeHMS(order.createdAt)}
                 </span>
                 <span className="text-foreground/80 flex-1 truncate">
                   {getItemsSummary(order.items)}
                 </span>
                 <span className="numeric text-foreground font-medium w-14 text-right flex-shrink-0">
-                  ¥{order.total_amount.toFixed(0)}
+                  ¥{order.totalAmount.toFixed(0)}
                 </span>
                 <span className="text-foreground/60 w-20 truncate text-right flex-shrink-0">
-                  {order.store_name}
+                  {order.storeName}
                 </span>
                 <div className={cn("flex items-center gap-1 flex-shrink-0 w-16 justify-end", status.color)}>
                   {order.status === "pending" ? <Clock className="w-3 h-3" /> : <Coffee className="w-3 h-3" />}
@@ -132,7 +83,7 @@ export function OrderStream() {
 
       <div className="flex-shrink-0 pt-2 border-t border-border mt-2">
         <div className="flex justify-between text-[10px] text-muted-foreground">
-          <span>实时同步中 · 悬停暂停滚动</span>
+          <span>每 10 秒自动刷新 · 悬停暂停滚动</span>
           <span className="numeric">更新: {new Date().toLocaleTimeString("zh-CN")}</span>
         </div>
       </div>
