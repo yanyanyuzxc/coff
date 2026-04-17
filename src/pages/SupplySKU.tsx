@@ -1,6 +1,4 @@
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { useState, useMemo } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -12,29 +10,44 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Search, Plus, Package, Layers, Check, AlertTriangle, Pencil, Trash2, RefreshCw, PenLine } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "sonner";
+import {
+  useProducts, useCreateProduct, useUpdateProduct,
+  useMaterials, useCreateMaterial, useUpdateMaterial, useDeleteMaterial,
+  type Product, type Material,
+} from "@/hooks/use-supply-sku";
 
-type Product = {
-  id: string;
-  name: string;
-  price: number;
-  is_active: boolean;
-  image_url: string | null;
+// English→Chinese label maps (backend uses English keys)
+const MAIN_CATEGORY_LABELS: Record<string, string> = {
+  bean: "食材",
+  dairy: "食材",
+  syrup: "食材",
+  food: "食材",
+  package: "包材",
+  other: "其他",
 };
 
-type Material = {
-  id: string;
-  name: string;
-  category: string;
-  main_category: string;
-  sub_category: string;
-  cost: number;
-  unit_purchase: string;
-  unit_usage: string;
-  conversion_rate: number;
-  supply_mode: string;
+const SUB_CATEGORY_LABELS: Record<string, string> = {
+  espresso: "咖啡豆",
+  bean: "咖啡豆",
+  milk: "乳制品",
+  cream: "乳制品",
+  caramel: "糖浆",
+  syrup: "糖浆",
+  cup: "杯具",
+  straw: "打包物",
+  packaging: "打包物",
+  other: "其他",
 };
 
-// Two-level category mapping
+function toMainLabel(mainCategory: string): string {
+  return MAIN_CATEGORY_LABELS[mainCategory] ?? mainCategory;
+}
+
+function toSubLabel(subCategory: string): string {
+  return SUB_CATEGORY_LABELS[subCategory] ?? subCategory;
+}
+
+// Two-level category mapping (UI labels, used in dialog selects)
 const CATEGORY_TREE: Record<string, string[]> = {
   "食材": ["咖啡豆", "乳制品", "糖浆", "其他"],
   "包材": ["杯具", "打包物", "其他"],
@@ -42,8 +55,9 @@ const CATEGORY_TREE: Record<string, string[]> = {
 
 const MAIN_CATEGORIES = Object.keys(CATEGORY_TREE);
 
-// Sort weight: 食材=1, 包材·杯具=2, 包材·打包物=3, 包材·其他=4
-const getSortWeight = (main: string, sub: string): number => {
+const getSortWeight = (mainCategory: string, subCategory: string): number => {
+  const main = toMainLabel(mainCategory);
+  const sub = toSubLabel(subCategory);
   if (main === "食材") return 1;
   if (main === "包材" && sub === "杯具") return 2;
   if (main === "包材" && sub === "打包物") return 3;
@@ -54,80 +68,50 @@ export default function SupplySKU() {
   const [activeTab, setActiveTab] = useState("products");
   const [productSearch, setProductSearch] = useState("");
   const [materialSearch, setMaterialSearch] = useState("");
-  const queryClient = useQueryClient();
 
-  const { data: products = [] } = useQuery({
-    queryKey: ["sku_products"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("sku_products").select("*").order("name");
-      if (error) throw error;
-      return data as Product[];
-    },
-  });
+  const { data: products = [] } = useProducts();
+  const { data: materials = [] } = useMaterials();
+  const deleteMaterialMutation = useDeleteMaterial();
 
-  const { data: materials = [] } = useQuery({
-    queryKey: ["sku_materials"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("sku_materials").select("*").order("name");
-      if (error) throw error;
-      return data as Material[];
-    },
-  });
-
-  const { data: bomRecipes = [] } = useQuery({
-    queryKey: ["bom_recipes_status"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("bom_recipes").select("product_id");
-      if (error) throw error;
-      return data;
-    },
-  });
-
-  const deleteMaterialMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from("sku_materials").delete().eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sku_materials"] });
-      toast.success("物料已删除");
-    },
-    onError: () => toast.error("删除失败，该物料可能被配方引用"),
-  });
-
-  const productIdsWithRecipe = new Set(bomRecipes.map((r) => r.product_id));
-
-  const filteredProducts = products.filter((p) =>
-    p.name.toLowerCase().includes(productSearch.toLowerCase())
+  const filteredProducts = useMemo(
+    () => products.filter((p) => p.name.toLowerCase().includes(productSearch.toLowerCase())),
+    [products, productSearch]
   );
 
-  // Sort materials by weight then name
-  const sortedMaterials = [...materials]
-    .filter((m) => m.name.toLowerCase().includes(materialSearch.toLowerCase()))
-    .sort((a, b) => {
-      const wa = getSortWeight(a.main_category, a.sub_category);
-      const wb = getSortWeight(b.main_category, b.sub_category);
-      if (wa !== wb) return wa - wb;
-      if (a.sub_category !== b.sub_category) return a.sub_category.localeCompare(b.sub_category);
-      return a.name.localeCompare(b.name);
-    });
+  const { groupedMaterials, mainSpans } = useMemo(() => {
+    const sorted = [...materials]
+      .filter((m) => m.name.toLowerCase().includes(materialSearch.toLowerCase()))
+      .sort((a, b) => {
+        const wa = getSortWeight(a.mainCategory, a.subCategory);
+        const wb = getSortWeight(b.mainCategory, b.subCategory);
+        if (wa !== wb) return wa - wb;
+        const aSubLabel = toSubLabel(a.subCategory);
+        const bSubLabel = toSubLabel(b.subCategory);
+        if (aSubLabel !== bSubLabel) return aSubLabel.localeCompare(bSubLabel);
+        return a.name.localeCompare(b.name);
+      });
 
-  // Group materials by main_category → sub_category (preserving sort order)
-  const groupedMaterials: { main: string; sub: string; items: Material[] }[] = [];
-  for (const m of sortedMaterials) {
-    const last = groupedMaterials[groupedMaterials.length - 1];
-    if (last && last.main === m.main_category && last.sub === m.sub_category) {
-      last.items.push(m);
-    } else {
-      groupedMaterials.push({ main: m.main_category, sub: m.sub_category, items: [m] });
+    // Group materials by mainLabel → subLabel (preserving sort order)
+    const grouped: { main: string; sub: string; items: Material[] }[] = [];
+    for (const m of sorted) {
+      const mainLabel = toMainLabel(m.mainCategory);
+      const subLabel = toSubLabel(m.subCategory);
+      const last = grouped[grouped.length - 1];
+      if (last && last.main === mainLabel && last.sub === subLabel) {
+        last.items.push(m);
+      } else {
+        grouped.push({ main: mainLabel, sub: subLabel, items: [m] });
+      }
     }
-  }
 
-  // Pre-compute mainCategory spans
-  const mainSpans: Record<string, number> = {};
-  for (const g of groupedMaterials) {
-    mainSpans[g.main] = (mainSpans[g.main] || 0) + g.items.length;
-  }
+    // Pre-compute mainCategory spans
+    const spans: Record<string, number> = {};
+    for (const g of grouped) {
+      spans[g.main] = (spans[g.main] || 0) + g.items.length;
+    }
+
+    return { groupedMaterials: grouped, mainSpans: spans };
+  }, [materials, materialSearch]);
 
   // Track which main categories have been rendered
   const mainRendered = new Set<string>();
@@ -163,7 +147,7 @@ export default function SupplySKU() {
                 className="pl-9 bg-card border-border"
               />
             </div>
-            <ProductDialog queryClient={queryClient} />
+            <ProductDialog />
           </div>
 
           <div className="rounded-lg border border-border bg-card overflow-hidden">
@@ -190,8 +174,8 @@ export default function SupplySKU() {
                     <TableRow key={product.id} className="border-border">
                       <TableCell>
                         <div className="w-10 h-10 rounded bg-muted flex items-center justify-center overflow-hidden">
-                          {product.image_url ? (
-                            <img src={product.image_url} alt={product.name} className="w-full h-full object-cover" />
+                          {product.imageUrl ? (
+                            <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
                           ) : (
                             <Package className="w-5 h-5 text-muted-foreground" />
                           )}
@@ -200,12 +184,12 @@ export default function SupplySKU() {
                       <TableCell className="font-medium">{product.name}</TableCell>
                       <TableCell className="text-right font-mono">¥{product.price.toFixed(2)}</TableCell>
                       <TableCell className="text-center">
-                        <Badge variant={product.is_active ? "default" : "secondary"} className={product.is_active ? "bg-success text-success-foreground" : ""}>
-                          {product.is_active ? "上架" : "下架"}
+                        <Badge variant={product.isActive ? "default" : "secondary"} className={product.isActive ? "bg-success text-success-foreground" : ""}>
+                          {product.isActive ? "上架" : "下架"}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-center">
-                        {productIdsWithRecipe.has(product.id) ? (
+                        {product.bomConfigured ? (
                           <Badge className="bg-success/20 text-success border-success/30">
                             <Check className="w-3 h-3 mr-1" />
                             已配置
@@ -218,7 +202,7 @@ export default function SupplySKU() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <ProductDialog queryClient={queryClient} product={product} />
+                        <ProductDialog product={product} />
                       </TableCell>
                     </TableRow>
                   ))
@@ -240,7 +224,7 @@ export default function SupplySKU() {
                 className="pl-9 bg-card border-border"
               />
             </div>
-            <MaterialDialog queryClient={queryClient} />
+            <MaterialDialog />
           </div>
 
           <div className="rounded-lg border border-border bg-card overflow-hidden overflow-x-hidden max-h-[calc(100vh-250px)] overflow-y-auto relative">
@@ -273,7 +257,10 @@ export default function SupplySKU() {
                     const showMain = !mainRendered.has(group.main);
                     if (showMain) mainRendered.add(group.main);
 
-                    return group.items.map((material, idx) => (
+                    return group.items.map((material, idx) => {
+                      const isDirect = material.supplyMode === "direct" || material.supplyMode === "直供";
+                      const supplyLabel = isDirect ? "直供" : "统配";
+                      return (
                       <tr key={material.id} className="border-b border-border transition-colors hover:bg-muted/50">
                         {/* Main category rowSpan */}
                         {showMain && idx === 0 && (
@@ -294,17 +281,17 @@ export default function SupplySKU() {
                           </td>
                         )}
                         <td className="px-3 py-2 font-medium">{material.name}</td>
-                        <td className="px-3 py-2 text-center text-muted-foreground">{material.unit_purchase}</td>
-                        <td className="px-3 py-2 text-center text-muted-foreground">{material.unit_usage}</td>
+                        <td className="px-3 py-2 text-center text-muted-foreground">{material.unitPurchase}</td>
+                        <td className="px-3 py-2 text-center text-muted-foreground">{material.unitUsage}</td>
                         <td className="px-3 py-2 text-center">
-                          <span className="font-mono text-primary font-semibold">{material.conversion_rate}</span>
+                          <span className="font-mono text-primary font-semibold">{material.conversionRate}</span>
                           <span className="text-xs text-muted-foreground ml-1 break-words">
-                            (1{material.unit_purchase}={material.conversion_rate}{material.unit_usage})
+                            (1{material.unitPurchase}={material.conversionRate}{material.unitUsage})
                           </span>
                         </td>
                         <td className="px-3 py-2 text-center">
-                          <Badge variant={material.supply_mode === '直供' ? 'secondary' : 'outline'} className="text-[10px]">
-                            {material.supply_mode === '直供' ? '直供' : '统配'}
+                          <Badge variant={isDirect ? 'secondary' : 'outline'} className="text-[10px]">
+                            {supplyLabel}
                           </Badge>
                         </td>
                         <td className="px-3 py-2 text-right font-mono text-muted-foreground">
@@ -312,8 +299,8 @@ export default function SupplySKU() {
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <span className="inline-flex items-center gap-1">
-                                  ¥{material.cost.toFixed(2)}/{material.unit_usage}
-                                  {material.supply_mode === '直供' ? (
+                                  ¥{material.cost.toFixed(2)}/{material.unitUsage}
+                                  {isDirect ? (
                                     <PenLine className="w-3 h-3 text-warning inline-block" />
                                   ) : (
                                     <RefreshCw className="w-3 h-3 text-primary inline-block" />
@@ -321,14 +308,14 @@ export default function SupplySKU() {
                                 </span>
                               </TooltipTrigger>
                               <TooltipContent>
-                                {material.supply_mode === '直供' ? '人工定义采购单价' : '由入库记录加权计算'}
+                                {isDirect ? '人工定义采购单价' : '由入库记录加权计算'}
                               </TooltipContent>
                             </Tooltip>
                           </TooltipProvider>
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex gap-1">
-                            <MaterialDialog queryClient={queryClient} material={material} />
+                            <MaterialDialog material={material} />
                             <Button
                               variant="ghost"
                               size="icon"
@@ -341,7 +328,8 @@ export default function SupplySKU() {
                           </div>
                         </td>
                       </tr>
-                    ));
+                      );
+                    });
                   })
                 )}
               </tbody>
@@ -353,40 +341,46 @@ export default function SupplySKU() {
   );
 }
 
-// Product Dialog Component
-function ProductDialog({ queryClient, product }: { queryClient: any; product?: Product }) {
+// ── Product Dialog ────────────────────────────────────────────────────────────
+
+function ProductDialog({ product }: { product?: Product }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(product?.name || "");
   const [price, setPrice] = useState(product?.price?.toString() || "0");
-  const [isActive, setIsActive] = useState(product?.is_active ?? true);
-  const [imageUrl, setImageUrl] = useState(product?.image_url || "");
+  const [isActive, setIsActive] = useState(product?.isActive ?? true);
+  const [imageUrl, setImageUrl] = useState(product?.imageUrl || "");
 
   const isEdit = !!product;
+  const createMutation = useCreateProduct();
+  const updateMutation = useUpdateProduct();
+  const isPending = createMutation.isPending || updateMutation.isPending;
 
-  const mutation = useMutation({
-    mutationFn: async () => {
-      const payload = {
-        name: name.trim(),
-        price: parseFloat(price) || 0,
-        is_active: isActive,
-        image_url: imageUrl.trim() || null,
-      };
-      if (isEdit) {
-        const { error } = await supabase.from("sku_products").update(payload).eq("id", product.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from("sku_products").insert(payload);
-        if (error) throw error;
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sku_products"] });
-      toast.success(isEdit ? "产品已更新" : "产品已添加");
-      setOpen(false);
-      if (!isEdit) { setName(""); setPrice("0"); setIsActive(true); setImageUrl(""); }
-    },
-    onError: () => toast.error("操作失败"),
-  });
+  const handleSave = () => {
+    const payload = {
+      name: name.trim(),
+      price: parseFloat(price) || 0,
+      isActive,
+      imageUrl: imageUrl.trim() || null,
+    };
+    if (isEdit) {
+      updateMutation.mutate(
+        { id: product.id, ...payload },
+        {
+          onSuccess: () => { toast.success("产品已更新"); setOpen(false); },
+          onError: () => toast.error("操作失败"),
+        }
+      );
+    } else {
+      createMutation.mutate(payload, {
+        onSuccess: () => {
+          toast.success("产品已添加");
+          setOpen(false);
+          setName(""); setPrice("0"); setIsActive(true); setImageUrl("");
+        },
+        onError: () => toast.error("操作失败"),
+      });
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -422,8 +416,8 @@ function ProductDialog({ queryClient, product }: { queryClient: any; product?: P
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={() => mutation.mutate()} disabled={!name.trim() || mutation.isPending} className="w-full bg-primary hover:bg-primary/90">
-            {mutation.isPending ? "保存中..." : "保存"}
+          <Button onClick={handleSave} disabled={!name.trim() || isPending} className="w-full bg-primary hover:bg-primary/90">
+            {isPending ? "保存中..." : "保存"}
           </Button>
         </div>
       </DialogContent>
@@ -431,26 +425,66 @@ function ProductDialog({ queryClient, product }: { queryClient: any; product?: P
   );
 }
 
-// Material Dialog Component — with cascading category selects & supply mode
-function MaterialDialog({ queryClient, material }: { queryClient: any; material?: Material }) {
+// ── Material Dialog ───────────────────────────────────────────────────────────
+
+const MAIN_LABEL_TO_ENG: Record<string, string> = {
+  "食材": "food",
+  "包材": "package",
+  "其他": "other",
+};
+
+const SUB_LABEL_TO_ENG: Record<string, string> = {
+  "咖啡豆": "bean",
+  "乳制品": "dairy",
+  "糖浆": "syrup",
+  "杯具": "cup",
+  "打包物": "packaging",
+  "其他": "other",
+};
+
+function mapToCategory(mainLabel: string, subLabel: string): string {
+  const sub = SUB_LABEL_TO_ENG[subLabel] ?? "other";
+  if (sub === "bean") return "bean";
+  if (sub === "dairy") return "dairy";
+  if (sub === "syrup") return "syrup";
+  if (mainLabel === "包材") return "packaging";
+  return "other";
+}
+
+const SUPPLY_MODE_LABEL: Record<string, string> = {
+  hq: "统配",
+  direct: "直供",
+  统配: "统配",
+  直供: "直供",
+};
+
+function toSupplyModeLabel(raw: string): string {
+  return SUPPLY_MODE_LABEL[raw] ?? raw;
+}
+
+function MaterialDialog({ material }: { material?: Material }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(material?.name || "");
-  const [mainCategory, setMainCategory] = useState(material?.main_category || "食材");
-  const [subCategory, setSubCategory] = useState(material?.sub_category || "咖啡豆");
-  const [unitPurchase, setUnitPurchase] = useState(material?.unit_purchase || "箱");
-  const [unitUsage, setUnitUsage] = useState(material?.unit_usage || "g");
-  const [conversionRate, setConversionRate] = useState(material?.conversion_rate?.toString() || "1");
-  const [supplyMode, setSupplyMode] = useState(material?.supply_mode || "统配");
+  // Convert backend English category to Chinese UI label
+  const [mainCategory, setMainCategory] = useState(toMainLabel(material?.mainCategory || "") || "食材");
+  const [subCategory, setSubCategory] = useState(toSubLabel(material?.subCategory || "") || "咖啡豆");
+  const [unitPurchase, setUnitPurchase] = useState(material?.unitPurchase || "箱");
+  const [unitUsage, setUnitUsage] = useState(material?.unitUsage || "g");
+  const [conversionRate, setConversionRate] = useState(material?.conversionRate?.toString() || "1");
+  const [supplyMode, setSupplyMode] = useState(toSupplyModeLabel(material?.supplyMode || "") || "统配");
   const [purchasePrice, setPurchasePrice] = useState("");
 
   const isEdit = !!material;
   const isDirect = supplyMode === "直供";
   const rate = parseFloat(conversionRate) || 0;
 
-  // For direct supply editing, initialize purchase price from cost * conversion_rate
+  const createMutation = useCreateMaterial();
+  const updateMutation = useUpdateMaterial();
+  const isPending = createMutation.isPending || updateMutation.isPending;
+
   const initPurchasePrice = () => {
-    if (isEdit && material?.supply_mode === "直供" && material.cost > 0) {
-      setPurchasePrice((material.cost * (material.conversion_rate || 1)).toFixed(2));
+    if (isEdit && toSupplyModeLabel(material?.supplyMode ?? "") === "直供" && material!.cost > 0) {
+      setPurchasePrice((material!.cost * (material!.conversionRate || 1)).toFixed(2));
     } else {
       setPurchasePrice("");
     }
@@ -462,14 +496,6 @@ function MaterialDialog({ queryClient, material }: { queryClient: any; material?
     return pp / rate;
   })();
 
-  const mapToLegacyCategory = (main: string, sub: string): string => {
-    if (sub === "咖啡豆") return "bean";
-    if (sub === "乳制品") return "milk";
-    if (sub === "糖浆") return "syrup";
-    if (main === "包材") return "packaging";
-    return "other";
-  };
-
   const subOptions = CATEGORY_TREE[mainCategory] || ["其他"];
 
   const handleMainChange = (val: string) => {
@@ -478,39 +504,32 @@ function MaterialDialog({ queryClient, material }: { queryClient: any; material?
     setSubCategory(subs[0]);
   };
 
-  const mutation = useMutation({
-    mutationFn: async () => {
-      const rateVal = parseFloat(conversionRate);
-      if (!rateVal || rateVal <= 0) throw new Error("换算率必须大于0");
+  const handleSave = () => {
+    const rateVal = parseFloat(conversionRate);
+    if (!rateVal || rateVal <= 0) { toast.error("换算率必须大于0"); return; }
 
-      const payload: Record<string, any> = {
-        name: name.trim(),
-        category: mapToLegacyCategory(mainCategory, subCategory) as any,
-        main_category: mainCategory,
-        sub_category: subCategory,
-        unit_purchase: unitPurchase.trim(),
-        unit_usage: unitUsage.trim(),
-        conversion_rate: rateVal,
-        supply_mode: supplyMode,
-      };
+    // Convert Chinese UI labels back to backend English values
+    const mainEng = MAIN_LABEL_TO_ENG[mainCategory] ?? mainCategory;
+    const subEng = SUB_LABEL_TO_ENG[subCategory] ?? subCategory;
 
-      // For direct supply, save the consumption unit price
-      if (isDirect) {
-        const pp = parseFloat(purchasePrice);
-        if (!pp || pp <= 0) throw new Error("直供物料需填写采购单价");
-        payload.cost = pp / rateVal; // store as consumption unit price
-      }
+    const payload: Parameters<typeof createMutation.mutate>[0] = {
+      name: name.trim(),
+      mainCategory: mainEng,
+      subCategory: subEng,
+      category: mapToCategory(mainCategory, subCategory),
+      unitPurchase: unitPurchase.trim(),
+      unitUsage: unitUsage.trim(),
+      conversionRate: rateVal,
+      supplyMode,
+    };
 
-      if (isEdit) {
-        const { error } = await supabase.from("sku_materials").update(payload as any).eq("id", material.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from("sku_materials").insert(payload as any);
-        if (error) throw error;
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sku_materials"] });
+    if (isDirect) {
+      const pp = parseFloat(purchasePrice);
+      if (!pp || pp <= 0) { toast.error("直供物料需填写采购单价"); return; }
+      payload.purchasePrice = pp;
+    }
+
+    const onSuccess = () => {
       toast.success(isEdit ? "物料已更新" : "物料已添加");
       setOpen(false);
       if (!isEdit) {
@@ -518,9 +537,15 @@ function MaterialDialog({ queryClient, material }: { queryClient: any; material?
         setUnitPurchase("箱"); setUnitUsage("g"); setConversionRate("1");
         setSupplyMode("统配"); setPurchasePrice("");
       }
-    },
-    onError: (err: any) => toast.error(err.message || "操作失败"),
-  });
+    };
+    const onError = (err: Error) => toast.error(err.message || "操作失败");
+
+    if (isEdit) {
+      updateMutation.mutate({ id: material.id, ...payload }, { onSuccess, onError });
+    } else {
+      createMutation.mutate(payload, { onSuccess, onError });
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (v) initPurchasePrice(); }}>
@@ -606,7 +631,7 @@ function MaterialDialog({ queryClient, material }: { queryClient: any; material?
             )}
           </div>
 
-          {/* Section: 采购单价 — conditional on supply mode */}
+          {/* Section: 采购单价 */}
           <div className="space-y-3 p-3 rounded-lg border border-border bg-secondary/10">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">采购单价</p>
             {isDirect ? (
@@ -632,7 +657,7 @@ function MaterialDialog({ queryClient, material }: { queryClient: any; material?
               <div className="space-y-1.5">
                 <Label className="text-xs">单位成本</Label>
                 <Input
-                  value={isEdit ? `¥${material?.cost.toFixed(2) || '0.00'}/${material?.unit_usage || unitUsage}` : '¥0.00'}
+                  value={isEdit ? `¥${material?.cost.toFixed(2) || '0.00'}/${material?.unitUsage || unitUsage}` : '¥0.00'}
                   disabled
                   className="bg-muted border-border text-muted-foreground cursor-not-allowed"
                 />
@@ -641,8 +666,8 @@ function MaterialDialog({ queryClient, material }: { queryClient: any; material?
             )}
           </div>
 
-          <Button onClick={() => mutation.mutate()} disabled={!name.trim() || mutation.isPending} className="w-full bg-primary hover:bg-primary/90">
-            {mutation.isPending ? "保存中..." : "保存"}
+          <Button onClick={handleSave} disabled={!name.trim() || isPending} className="w-full bg-primary hover:bg-primary/90">
+            {isPending ? "保存中..." : "保存"}
           </Button>
         </div>
       </DialogContent>

@@ -1,0 +1,1024 @@
+openapi: 3.0.3
+
+info:
+  title: Kakago 平台 API - 供应链 SKU 主数据与 BOM 配方模块
+  description: |
+    管理平台产品（SKU）基础信息、原物料基础信息及 BOM 配方配置，覆盖 `/supply/sku` 与 `/supply/bom` 两个子模块。
+
+    **[待确认]** 标记的接口表示该部分业务逻辑在原型中尚未完整定义，接口结构已按预期设计，供后端参考实现。
+  version: 1.0.0
+
+servers:
+  - url: https://api.kakago.com/v1
+    description: 生产环境
+  - url: https://api-staging.kakago.com/v1
+    description: 测试环境
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Products
+    description: 产品（SKU）主数据管理
+  - name: Materials
+    description: 原物料主数据管理
+  - name: BOM
+    description: BOM 配方配置管理
+
+paths:
+
+  # ──────────────────────────────────────────────────────────
+  # 产品管理
+  # ──────────────────────────────────────────────────────────
+
+  /supply/products:
+    get:
+      tags: [Products]
+      summary: 获取产品列表
+      description: |
+        返回全部产品列表，含每个产品的 BOM 配置状态（是否已配置配方）。
+        支持按产品名称关键字搜索。结果为全量返回，无分页。
+      x-status: confirmed
+      parameters:
+        - name: keyword
+          in: query
+          required: false
+          schema:
+            type: string
+          description: 产品名称关键字，模糊匹配
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ProductListItem'
+              example:
+                code: 0
+                message: success
+                data:
+                  - id: "prod-001"
+                    name: "拿铁"
+                    price: 28.00
+                    isActive: true
+                    imageUrl: "https://cdn.kakago.com/products/latte.jpg"
+                    bomConfigured: true
+                  - id: "prod-002"
+                    name: "美式"
+                    price: 22.00
+                    isActive: true
+                    imageUrl: null
+                    bomConfigured: false
+
+    post:
+      tags: [Products]
+      summary: 新增产品
+      description: 创建一个新的产品（SKU），保存后刷新产品列表。
+      x-status: confirmed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCreateRequest'
+            example:
+              name: "燕麦拿铁"
+              price: 30.00
+              isActive: true
+              imageUrl: "https://cdn.kakago.com/products/oat-latte.jpg"
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Product'
+              example:
+                code: 0
+                message: success
+                data:
+                  id: "prod-003"
+                  name: "燕麦拿铁"
+                  price: 30.00
+                  isActive: true
+                  imageUrl: "https://cdn.kakago.com/products/oat-latte.jpg"
+        '422':
+          description: 参数校验失败（如名称为空、售价小于等于0）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /supply/products/{productId}:
+    get:
+      tags: [Products]
+      summary: 获取产品详情
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Product'
+        '404':
+          description: 产品不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      tags: [Products]
+      summary: 编辑产品
+      description: 修改产品信息，仅传入需要修改的字段。
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductUpdateRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Product'
+        '404':
+          description: 产品不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /supply/products/{productId}/status:
+    patch:
+      tags: [Products]
+      summary: 更新产品上下架状态
+      description: |
+        变更产品的上架状态（上架 / 下架）。下架操作是停售产品的唯一方式（无单独删除功能）。
+        下架后该产品不再出现在 BOM 配方左侧的产品选择列表中。
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [isActive]
+              properties:
+                isActive:
+                  type: boolean
+                  description: true=上架，false=下架
+            example:
+              isActive: false
+      responses:
+        '200':
+          description: 状态更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Product'
+        '404':
+          description: 产品不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ──────────────────────────────────────────────────────────
+  # 原物料管理
+  # ──────────────────────────────────────────────────────────
+
+  /supply/materials:
+    get:
+      tags: [Materials]
+      summary: 获取原物料列表
+      description: |
+        返回全部原物料列表，按固定分类顺序排列：食材 → 包材·杯具 → 包材·打包物 → 包材·其他，
+        组内按名称升序。支持名称关键字搜索。结果为全量返回，无分页。
+      x-status: confirmed
+      parameters:
+        - name: keyword
+          in: query
+          required: false
+          schema:
+            type: string
+          description: 物料名称关键字，模糊匹配
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Material'
+              example:
+                code: 0
+                message: success
+                data:
+                  - id: "mat-001"
+                    name: "厚椰乳"
+                    mainCategory: "食材"
+                    subCategory: "乳制品"
+                    category: "milk"
+                    unitPurchase: "箱"
+                    unitUsage: "ml"
+                    conversionRate: 12000
+                    supplyMode: "统配"
+                    cost: 0.05
+                    minPackageUnit: 12000
+                    fullCapacity: 60000
+
+    post:
+      tags: [Materials]
+      summary: 新增原物料
+      description: |
+        创建新物料。若 `supplyMode` 为 `直供`，则 `purchasePrice`（采购单价）为必填；
+        系统将自动计算消耗单位成本 = purchasePrice / conversionRate。
+        若 `supplyMode` 为 `统配`，cost 字段由后续采购入库加权计算，创建时无需填写。
+      x-status: confirmed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterialCreateRequest'
+            example:
+              name: "厚椰乳"
+              mainCategory: "食材"
+              subCategory: "乳制品"
+              category: "milk"
+              unitPurchase: "箱"
+              unitUsage: "ml"
+              conversionRate: 12000
+              supplyMode: "直供"
+              purchasePrice: 600.00
+              minPackageUnit: 12000
+              fullCapacity: 60000
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Material'
+        '422':
+          description: 参数校验失败（如换算率≤0，直供模式缺少采购单价等）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /supply/materials/{materialId}:
+    get:
+      tags: [Materials]
+      summary: 获取原物料详情
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/MaterialId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Material'
+        '404':
+          description: 物料不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      tags: [Materials]
+      summary: 编辑原物料
+      description: |
+        修改物料信息，仅传入需要修改的字段。
+        若为直供模式修改 `purchasePrice`，新单价仅对之后新建单据生效，不追溯历史单据。
+        统配物料的 `cost` 字段由系统加权计算，不可手动修改（readOnly）。
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/MaterialId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterialUpdateRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Material'
+        '404':
+          description: 物料不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags: [Materials]
+      summary: 删除原物料
+      description: |
+        删除指定物料。
+        **前提条件：** 物料不得被任何 BOM 配方条目引用，否则返回 409。
+        需先删除所有引用该物料的 BOM 配方条目后，方可删除物料。
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/MaterialId'
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+              example:
+                code: 0
+                message: success
+                data: null
+        '404':
+          description: 物料不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 物料已被 BOM 配方引用，无法删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 40901
+                message: "该物料已被 BOM 配方引用，请先删除相关配方条目"
+
+  # ──────────────────────────────────────────────────────────
+  # BOM 配方管理
+  # ──────────────────────────────────────────────────────────
+
+  /supply/products/{productId}/bom:
+    get:
+      tags: [BOM]
+      summary: 获取产品 BOM 配方
+      description: |
+        获取指定产品的完整 BOM 配方列表。
+        返回数据中每个配方条目内嵌物料基本信息（名称、消耗规格、一/二级分类、单位成本），
+        同时返回系统计算的单杯物料成本合计（= Σ usageQuantity × materialCost）。
+
+        **关联字段返回方式（5.2节）：** 方案 A（内嵌物料信息）。**[已确认 2026-03-30]**
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ProductBOMDetail'
+              example:
+                code: 0
+                message: success
+                data:
+                  productId: "prod-001"
+                  productName: "拿铁"
+                  totalCostPerCup: 2.35
+                  items:
+                    - id: "bom-001"
+                      materialId: "mat-001"
+                      materialName: "厚椰乳"
+                      unitUsage: "ml"
+                      mainCategory: "食材"
+                      subCategory: "乳制品"
+                      materialCost: 0.05
+                      usageQuantity: 200
+        '404':
+          description: 产品不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /supply/products/{productId}/bom/items:
+    post:
+      tags: [BOM]
+      summary: 批量添加 BOM 配方条目
+      description: |
+        向指定产品的配方中批量添加原料行。
+
+        **准入限制：** 只允许添加「食材」大类的全部物料，以及「包材·杯具」子类物料；
+        「包材·打包物」严禁进入配方，如传入此类物料将返回 422。
+
+        提交后系统立即更新单杯物料成本计算值。
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  description: 要添加的配方条目列表
+                  items:
+                    $ref: '#/components/schemas/BOMItemCreateRequest'
+            example:
+              items:
+                - materialId: "mat-001"
+                  usageQuantity: 200
+                - materialId: "mat-002"
+                  usageQuantity: 15
+      responses:
+        '201':
+          description: 添加成功，返回该产品最新的完整配方
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ProductBOMDetail'
+        '404':
+          description: 产品或物料不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 参数校验失败（消耗量≤0，或物料类型不允许进入配方）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 42201
+                message: "「包材·打包物」类型物料不允许进入 BOM 配方"
+
+  /supply/products/{productId}/bom/items/{itemId}:
+    put:
+      tags: [BOM]
+      summary: 修改 BOM 配方条目消耗量
+      description: |
+        修改单条配方条目的消耗量。对应原型中「失焦后立即保存」的单行原子更新行为。
+        修改后系统重新计算单杯物料成本。
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/BOMItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [usageQuantity]
+              properties:
+                usageQuantity:
+                  type: integer
+                  description: 每杯消耗量（以物料消耗单位计，须大于 0）
+                  example: 250
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/BOMItem'
+        '404':
+          description: 产品或配方条目不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 消耗量须大于 0
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags: [BOM]
+      summary: 删除 BOM 配方条目
+      description: 从配方中移除指定原料行，立即生效。删除后系统重新计算单杯物料成本。
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/BOMItemId'
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+              example:
+                code: 0
+                message: success
+                data: null
+        '404':
+          description: 产品或配方条目不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 使用登录接口返回的 access_token，格式为 Bearer <token>
+
+  parameters:
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: 产品 ID
+
+    MaterialId:
+      name: materialId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: 物料 ID
+
+    BOMItemId:
+      name: itemId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: BOM 配方条目 ID
+
+  schemas:
+
+    # ── 通用响应结构 ──────────────────────────────────────────
+
+    Response:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          type: integer
+          description: 业务状态码，0 表示成功
+          example: 0
+        message:
+          type: string
+          example: success
+        data:
+          description: 业务数据，类型因接口而异
+
+    PagedResponse:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          type: integer
+          example: 0
+        message:
+          type: string
+          example: success
+        data:
+          type: object
+          required: [total, page, pageSize, items]
+          properties:
+            total:
+              type: integer
+              description: 符合条件的总记录数
+            page:
+              type: integer
+              description: 当前页码（从 1 开始）
+            pageSize:
+              type: integer
+              description: 每页条数
+            items:
+              type: array
+              description: 当前页数据列表
+              items:
+                type: object
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: integer
+          description: 错误码
+        message:
+          type: string
+          description: 错误描述
+
+    # ── 产品（Product）──────────────────────────────────────
+
+    Product:
+      x-status: confirmed
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: 唯一标识
+        name:
+          type: string
+          description: 产品名称（如：拿铁）
+        price:
+          type: number
+          format: decimal
+          description: 零售售价（元）
+        isActive:
+          type: boolean
+          description: 上架状态（true=上架，false=下架）
+        imageUrl:
+          type: string
+          nullable: true
+          description: 产品图片链接
+
+    ProductListItem:
+      x-status: confirmed
+      type: object
+      description: 产品列表项，含 BOM 配置状态
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+        price:
+          type: number
+          format: decimal
+        isActive:
+          type: boolean
+        imageUrl:
+          type: string
+          nullable: true
+        bomConfigured:
+          type: boolean
+          description: 是否已配置 BOM 配方（true=已配置，false=未配置）
+
+    ProductCreateRequest:
+      type: object
+      required: [name, price, isActive]
+      properties:
+        name:
+          type: string
+          description: 产品名称（必填）
+        price:
+          type: number
+          format: decimal
+          description: 零售售价（必填，须大于 0）
+        isActive:
+          type: boolean
+          description: 上架状态
+        imageUrl:
+          type: string
+          nullable: true
+          description: 产品图片链接（可选）
+
+    ProductUpdateRequest:
+      type: object
+      description: 仅传入需要修改的字段
+      properties:
+        name:
+          type: string
+        price:
+          type: number
+          format: decimal
+        isActive:
+          type: boolean
+        imageUrl:
+          type: string
+          nullable: true
+
+    # ── 原物料（Material）────────────────────────────────────
+
+    Material:
+      x-status: confirmed
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: 唯一标识
+        name:
+          type: string
+          description: 物料名称（如：厚椰乳）
+        mainCategory:
+          type: string
+          enum: [食材, 包材]
+          description: 一级分类。食材=食材类；包材=包装耗材类
+        subCategory:
+          type: string
+          enum: [咖啡豆, 乳制品, 糖浆, 其他, 杯具, 打包物]
+          description: >
+            二级分类。
+            食材下：咖啡豆 / 乳制品 / 糖浆 / 其他；
+            包材下：杯具（可进入BOM）/ 打包物（禁止进入BOM）/ 其他
+        category:
+          type: string
+          enum: [bean, milk, syrup, packaging, other]
+          description: >
+            遗留兼容分类标识。
+            bean=咖啡豆；milk=乳制品；syrup=糖浆；packaging=包材；other=其他
+        unitPurchase:
+          type: string
+          description: 采购规格（如：箱、袋）
+        unitUsage:
+          type: string
+          description: 消耗规格（如：g、ml、个）
+        conversionRate:
+          type: integer
+          description: 单位换算率（1 采购规格 = N 消耗规格，须大于 0）
+        supplyMode:
+          type: string
+          enum: [统配, 直供]
+          description: >
+            供货模式。
+            统配=物料经总部仓库统一配送，成本由入库加权计算；
+            直供=供应商直供门店，不经总部仓库，成本手动填写
+        cost:
+          type: number
+          format: decimal
+          nullable: true
+          readOnly: true
+          description: >
+            消耗单位成本（元/消耗单位）。
+            统配模式：由采购入库加权计算，只读，不可手动修改；
+            直供模式：由运营人员填写采购单价后系统自动计算（=purchasePrice/conversionRate）
+        minPackageUnit:
+          type: integer
+          nullable: true
+          description: 最小包装单位（MPU），推配数量须为 MPU 的整数倍
+        fullCapacity:
+          type: integer
+          nullable: true
+          description: 门店满载容量（以消耗单位计），用于推配缺口计算与阈值百分比换算
+        iconUrl:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: 物料图片 URL
+        usagePerCup:
+          type: number
+          format: decimal
+          nullable: true
+          description: 每杯消耗量（以 unitUsage 单位计，由总台配置，商家端只读）
+
+    MaterialCreateRequest:
+      type: object
+      required: [name, mainCategory, subCategory, category, unitPurchase, unitUsage, conversionRate, supplyMode]
+      properties:
+        name:
+          type: string
+        mainCategory:
+          type: string
+          enum: [食材, 包材]
+        subCategory:
+          type: string
+          enum: [咖啡豆, 乳制品, 糖浆, 其他, 杯具, 打包物]
+        category:
+          type: string
+          enum: [bean, milk, syrup, packaging, other]
+        unitPurchase:
+          type: string
+        unitUsage:
+          type: string
+        conversionRate:
+          type: integer
+          description: 须大于 0
+        supplyMode:
+          type: string
+          enum: [统配, 直供]
+        purchasePrice:
+          type: number
+          format: decimal
+          description: 采购单价（元/采购单位）。supplyMode=直供时必填，须大于 0
+          nullable: true
+        minPackageUnit:
+          type: integer
+          nullable: true
+        fullCapacity:
+          type: integer
+          nullable: true
+        iconUrl:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: 物料图片 URL
+        usagePerCup:
+          type: number
+          format: decimal
+          nullable: true
+          description: 每杯消耗量（以 unitUsage 单位计）
+
+    MaterialUpdateRequest:
+      type: object
+      description: 仅传入需要修改的字段
+      properties:
+        name:
+          type: string
+        mainCategory:
+          type: string
+          enum: [食材, 包材]
+        subCategory:
+          type: string
+          enum: [咖啡豆, 乳制品, 糖浆, 其他, 杯具, 打包物]
+        category:
+          type: string
+          enum: [bean, milk, syrup, packaging, other]
+        unitPurchase:
+          type: string
+        unitUsage:
+          type: string
+        conversionRate:
+          type: integer
+        supplyMode:
+          type: string
+          enum: [统配, 直供]
+        purchasePrice:
+          type: number
+          format: decimal
+          nullable: true
+          description: 直供模式下的采购单价，修改仅对新建单据生效，不追溯历史
+        minPackageUnit:
+          type: integer
+          nullable: true
+        fullCapacity:
+          type: integer
+          nullable: true
+
+    # ── BOM 配方（BOM Recipe）────────────────────────────────
+
+    BOMItem:
+      x-status: confirmed
+      type: object
+      description: BOM 配方条目（含内嵌物料基本信息）
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: 唯一标识
+        materialId:
+          type: string
+          format: uuid
+          description: 关联物料 ID
+        materialName:
+          type: string
+          description: 物料名称（内嵌自物料实体）
+        unitUsage:
+          type: string
+          description: 消耗规格（内嵌自物料实体）
+        mainCategory:
+          type: string
+          description: 一级分类（内嵌自物料实体）
+        subCategory:
+          type: string
+          description: 二级分类（内嵌自物料实体）
+        materialCost:
+          type: number
+          format: decimal
+          nullable: true
+          description: 物料消耗单位成本（内嵌自物料实体）
+        usageQuantity:
+          type: integer
+          description: 每杯消耗量（以物料消耗单位计）
+
+    ProductBOMDetail:
+      x-status: confirmed
+      type: object
+      description: 产品完整 BOM 配方详情（方案A：内嵌物料信息，已确认 2026-03-30）
+      properties:
+        productId:
+          type: string
+          format: uuid
+        productName:
+          type: string
+        totalCostPerCup:
+          type: number
+          format: decimal
+          description: 单杯物料成本合计（系统计算值，= Σ usageQuantity × materialCost）
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BOMItem'
+
+    BOMItemCreateRequest:
+      type: object
+      required: [materialId, usageQuantity]
+      properties:
+        materialId:
+          type: string
+          format: uuid
+          description: 关联物料 ID（仅允许食材类 + 包材·杯具类，打包物类不允许）
+        usageQuantity:
+          type: integer
+          description: 每杯消耗量，须大于 0
+
+# ── Changelog ────────────────────────────────────────────────
+# 2026-03-30  确认 GET /supply/products/{productId}/bom 及 ProductBOMDetail Schema
+#             关联字段返回方式采用方案 A（内嵌物料信息）；
+#             x-status: pending → confirmed

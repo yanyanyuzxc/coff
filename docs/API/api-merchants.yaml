@@ -1,0 +1,1425 @@
+openapi: 3.0.3
+
+info:
+  title: Kakago 平台 API - 商家中心模块
+  description: |
+    负责平台下所有加盟门店的信息管理、营业状态管控、门店账号管理及加盟申请全流程审核。
+
+    **[待确认]** 标记的接口表示该部分业务逻辑在原型中尚未完整定义，接口结构已按预期设计，供后端参考实现。
+
+    ---
+
+    ## 跨模块依赖（Cross-Module Dependencies）
+
+    本模块的以下功能依赖其他模块的接口实现，生成对应模块 API 时须包含下列要求：
+
+    ### → 订单模块（orders）
+
+    **来源功能：** 门店详情「订单统计」Tab 中的「实时订单列表」和「查看全部」跳转
+
+    **要求：**
+    - 订单列表接口（`GET /orders`）必须支持 `storeId` 作为查询参数，用于按门店筛选订单
+    - 需返回字段：订单号、商品内容、订单金额、订单状态（至少支持 `completed` / `preparing`）
+    - 商家中心「订单统计」Tab 调用该接口时传入当前门店的 `storeId`，并限制返回条数（最近若干条）
+  version: 1.0.0
+
+servers:
+  - url: https://api.kakago.com/v1
+    description: 生产环境
+  - url: https://api-staging.kakago.com/v1
+    description: 测试环境
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: 门店
+    description: 门店基础信息、营业状态、今日运营概览的查询与管理
+  - name: 门店账号
+    description: 门店下的店主与店员账号管理，包括创建、启用/禁用、重置密码
+  - name: 登录日志
+    description: 门店账号的登录行为审计日志
+  - name: 加盟申请
+    description: 外部加盟商申请全流程管理，从初次接触到正式开店
+
+paths:
+
+  # ─── 门店总览 KPI ──────────────────────────────────────────────
+  /stores/overview:
+    get:
+      tags: [门店]
+      summary: 获取门店总览 KPI
+      description: 返回全平台门店总数和当前营业中（status=active）的门店数量，用于商家中心页面顶部汇总展示。
+      x-status: confirmed
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/StoreOverview'
+              example:
+                code: 0
+                message: success
+                data:
+                  total_stores: 12
+                  active_stores: 9
+
+  # ─── 门店列表 & 创建 ───────────────────────────────────────────
+  /stores:
+    get:
+      tags: [门店]
+      summary: 获取门店列表
+      description: 返回全平台所有门店，按创建时间倒序排列。门店矩阵视图使用此接口加载全量门店（当前无筛选条件）。
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/Store'
+              example:
+                code: 0
+                message: success
+                data:
+                  total: 2
+                  page: 1
+                  pageSize: 50
+                  items:
+                    - id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                      name: "国贸CBD店"
+                      status: active
+                      address: "北京市朝阳区建外大街1号"
+                      contact_phone: "13500112233"
+                      head_barista: "张三"
+                      coffee_machine_model: "La Marzocco Linea PB"
+                      grinder_model: "Mahlkönig EK43"
+                      store_description: "国贸商圈旗舰店"
+                      store_message: "每一杯都是用心之作"
+                      longitude: 116.460500
+                      latitude: 39.908700
+                      created_at: "2024-01-05T08:00:00Z"
+                      updated_at: "2024-01-15T10:30:00Z"
+                    - id: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                      name: "望京SOHO店"
+                      status: renovating
+                      address: "北京市朝阳区望京SOHO T1 一层"
+                      contact_phone: null
+                      head_barista: null
+                      coffee_machine_model: null
+                      grinder_model: null
+                      store_description: null
+                      store_message: null
+                      longitude: 116.482700
+                      latitude: 39.998500
+                      created_at: "2024-01-10T09:00:00Z"
+                      updated_at: "2024-01-20T11:00:00Z"
+
+    post:
+      tags: [门店]
+      summary: 创建门店
+      description: |
+        手动新建一家门店。门店名称（name）为唯一必填字段，其余字段均可在创建后补充。
+        新创建门店的状态默认为 `inactive`（暂停营业）。
+      x-status: confirmed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreCreateRequest'
+            example:
+              name: "新门店"
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Store'
+              example:
+                code: 0
+                message: success
+                data:
+                  id: "c3d4e5f6-a7b8-9012-cdef-123456789012"
+                  name: "新门店"
+                  status: inactive
+                  address: null
+                  contact_phone: null
+                  head_barista: null
+                  coffee_machine_model: null
+                  grinder_model: null
+                  store_description: null
+                  store_message: null
+                  longitude: null
+                  latitude: null
+                  created_at: "2026-03-30T08:00:00Z"
+                  updated_at: "2026-03-30T08:00:00Z"
+        '422':
+          description: 参数校验失败（如 name 为空）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 422
+                message: "name 不能为空"
+
+  # ─── 单个门店 CRUD ────────────────────────────────────────────
+  /stores/{storeId}:
+    parameters:
+      - $ref: '#/components/parameters/StoreId'
+
+    get:
+      tags: [门店]
+      summary: 获取门店详情
+      description: 返回指定门店的完整信息，包含基础信息和门店详情（设备型号、简介、寄语）所有字段。
+      x-status: confirmed
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Store'
+              example:
+                code: 0
+                message: success
+                data:
+                  id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                  name: "国贸CBD店"
+                  status: active
+                  address: "北京市朝阳区建外大街1号"
+                  contact_phone: "13500112233"
+                  head_barista: "张三"
+                  coffee_machine_model: "La Marzocco Linea PB"
+                  grinder_model: "Mahlkönig EK43"
+                  store_description: "国贸商圈旗舰店，已正式运营。"
+                  store_message: "每一杯都是用心之作"
+                  longitude: 116.460500
+                  latitude: 39.908700
+                  created_at: "2024-01-05T08:00:00Z"
+                  updated_at: "2024-01-15T10:30:00Z"
+        '404':
+          description: 门店不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 404
+                message: "门店不存在"
+
+    put:
+      tags: [门店]
+      summary: 更新门店信息
+      description: |
+        更新门店字段。「基础信息」Tab 的保存和「门店详情」Tab 的保存均调用此接口。
+        仅传入需要修改的字段，未传入的字段不会被覆盖。门店 ID 不可修改。
+      x-status: confirmed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreUpdateRequest'
+            example:
+              address: "北京市朝阳区建外大街1号 A座101"
+              contact_phone: "13500112233"
+              head_barista: "李四"
+              coffee_machine_model: "La Marzocco Linea PB"
+              grinder_model: "Mahlkönig EK43"
+              store_description: "国贸商圈精品咖啡旗舰店"
+              store_message: "欢迎光临，每一杯都是精心之作"
+      responses:
+        '200':
+          description: 更新成功，返回更新后的完整门店对象
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Store'
+        '404':
+          description: 门店不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags: [门店]
+      summary: 删除门店
+      description: |
+        永久删除指定门店记录，操作不可撤销。
+
+        后端应级联处理以下关联数据：
+        - 解除该门店下所有账号角色的门店绑定
+        - 将相关加盟申请的门店关联标识清空
+
+        **注意：** 原型前端不含二次确认弹窗，客户端直接发起此请求，后端删除后应彻底清理关联数据。
+      x-status: confirmed
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+              example:
+                code: 0
+                message: success
+                data: null
+        '404':
+          description: 门店不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ─── 门店营业状态 ──────────────────────────────────────────────
+  /stores/{storeId}/status:
+    parameters:
+      - $ref: '#/components/parameters/StoreId'
+
+    patch:
+      tags: [门店]
+      summary: 更新门店营业状态
+      description: |
+        单独变更门店的营业状态。因营业状态具有独立业务语义（直接影响顾客端是否允许该门店接单），
+        独立于通用更新接口设计。
+
+        三种状态之间可自由切换，无顺序限制：
+        - `active` ↔ `inactive` ↔ `renovating`（任意方向均可）
+      x-status: confirmed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [active, inactive, renovating]
+                  description: |
+                    目标营业状态：
+                    - `active`：营业中，允许接单，正常运营
+                    - `inactive`：暂停营业，临时停止接单
+                    - `renovating`：装修中，门店装修或升级改造
+            example:
+              status: inactive
+      responses:
+        '200':
+          description: 状态更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                          status:
+                            type: string
+                            enum: [active, inactive, renovating]
+              example:
+                code: 0
+                message: success
+                data:
+                  id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                  status: inactive
+        '404':
+          description: 门店不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: status 取值不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 422
+                message: "status 取值不合法，可选值为 active / inactive / renovating"
+
+  # ─── 门店今日运营概览 ──────────────────────────────────────────
+  /stores/{storeId}/daily-summary:
+    parameters:
+      - $ref: '#/components/parameters/StoreId'
+
+    get:
+      tags: [门店]
+      summary: 获取门店今日运营概览
+      description: |
+        返回指定门店当日的关键经营指标聚合数据，包含今日订单量、营收、平均出餐时间及订单完成率，
+        并附带与昨日的环比变化率。数据以当前自然日（平台服务器时区）为统计口径。
+
+        此接口仅返回聚合指标。门店详情中展示的「实时订单列表」由订单中心模块的列表接口（按 storeId 筛选）提供。
+      x-status: confirmed
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/StoreDailySummary'
+              example:
+                code: 0
+                message: success
+                data:
+                  today_orders: 156
+                  today_orders_change: 12.0
+                  today_revenue: 4280.00
+                  today_revenue_change: 8.0
+                  avg_serving_time: 4.2
+                  completion_rate: 98.5
+        '404':
+          description: 门店不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ─── 门店账号列表 & 创建 ───────────────────────────────────────
+  /stores/{storeId}/accounts:
+    parameters:
+      - $ref: '#/components/parameters/StoreId'
+
+    get:
+      tags: [门店账号]
+      summary: 获取门店账号列表
+      description: |
+        返回指定门店下所有角色为 `merchant`（店主）或 `staff`（店员）的账号。
+        平台管理员（admin）账号不包含在内。
+      x-status: confirmed
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/StoreAccount'
+              example:
+                code: 0
+                message: success
+                data:
+                  - id: "acc-001"
+                    phone: "13800138001"
+                    role: merchant
+                    enabled: true
+                    store_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                  - id: "acc-002"
+                    phone: "13900139002"
+                    role: staff
+                    enabled: true
+                    store_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                  - id: "acc-003"
+                    phone: "15012345678"
+                    role: staff
+                    enabled: false
+                    store_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        '404':
+          description: 门店不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    post:
+      tags: [门店账号]
+      summary: 创建店主账号
+      description: |
+        为指定门店创建一个角色为 `merchant`（店主）的账号。
+
+        **业务规则：**
+        - 手机号必须是 11 位、以 1 开头的中国大陆手机号格式
+        - 账号角色固定为 `merchant`，创建时不可指定其他角色
+        - 创建成功后，系统自动向该手机号发送密码设置短信；密码由用户自行设置，平台不保存明文密码
+      x-status: confirmed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone:
+                  type: string
+                  pattern: '^1\d{10}$'
+                  description: 店主手机号（11位中国大陆手机号，以1开头）
+                  example: "13800138001"
+            example:
+              phone: "13800138001"
+      responses:
+        '201':
+          description: 创建成功，密码设置短信已发送
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/StoreAccount'
+              example:
+                code: 0
+                message: "店主账号创建成功，密码设置短信已发送至 13800138001"
+                data:
+                  id: "acc-004"
+                  phone: "13800138001"
+                  role: merchant
+                  enabled: true
+                  store_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        '404':
+          description: 门店不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 该手机号已注册账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 409
+                message: "该手机号已存在账号"
+        '422':
+          description: 手机号格式不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 422
+                message: "手机号格式不合法，请输入11位中国大陆手机号"
+
+  # ─── 账号启用/禁用 ────────────────────────────────────────────
+  /stores/{storeId}/accounts/{accountId}/enabled:
+    parameters:
+      - $ref: '#/components/parameters/StoreId'
+      - $ref: '#/components/parameters/AccountId'
+
+    patch:
+      tags: [门店账号]
+      summary: 启用或禁用账号
+      description: 切换指定账号的登录权限。禁用后该账号无法登录门店端应用。
+      x-status: confirmed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled:
+                  type: boolean
+                  description: true 为启用，false 为禁用
+            example:
+              enabled: false
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                          enabled:
+                            type: boolean
+              example:
+                code: 0
+                message: success
+                data:
+                  id: "acc-002"
+                  enabled: false
+        '404':
+          description: 门店或账号不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ─── 重置账号密码 ─────────────────────────────────────────────
+  /stores/{storeId}/accounts/{accountId}/reset-password:
+    parameters:
+      - $ref: '#/components/parameters/StoreId'
+      - $ref: '#/components/parameters/AccountId'
+
+    post:
+      tags: [门店账号]
+      summary: 重置账号密码
+      description: |
+        触发指定账号的密码重置流程。后端具体实现方式（如发送短信重置链接）由服务端决定，前端仅发起请求。
+      x-status: confirmed
+      responses:
+        '200':
+          description: 重置请求已处理
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+              example:
+                code: 0
+                message: "密码重置短信已发送"
+                data: null
+        '404':
+          description: 门店或账号不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ─── 门店登录日志 ──────────────────────────────────────────────
+  /stores/{storeId}/login-logs:
+    parameters:
+      - $ref: '#/components/parameters/StoreId'
+
+    get:
+      tags: [登录日志]
+      summary: 获取门店登录日志
+      description: 返回指定门店下所有账号的历史登录记录，按登录时间倒序排列，用于安全审计和异常排查。
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/LoginLog'
+              example:
+                code: 0
+                message: success
+                data:
+                  total: 3
+                  page: 1
+                  pageSize: 20
+                  items:
+                    - time: "2024-01-15T09:32:15Z"
+                      account: "13800138000"
+                      ip: "192.168.1.105"
+                      result: success
+                    - time: "2024-01-15T08:15:42Z"
+                      account: "13900139000"
+                      ip: "192.168.1.108"
+                      result: success
+                    - time: "2024-01-14T22:18:33Z"
+                      account: "unknown"
+                      ip: "45.33.12.89"
+                      result: failed
+        '404':
+          description: 门店不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ─── 加盟申请列表 ─────────────────────────────────────────────
+  /join-applications:
+    get:
+      tags: [加盟申请]
+      summary: 获取加盟申请列表
+      description: |
+        返回所有加盟申请记录，按申请时间倒序排列。
+
+        Tab 角标所需的「待处理数量」可由客户端统计列表中 status 为 `pending_contact` 或 `submitted` 的条目数得出，
+        或由后端在响应体中额外返回聚合字段（建议后者以减少客户端计算）。
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/JoinApplication'
+                          pending_count:
+                            type: integer
+                            description: 当前需要处理的申请数量（status 为 pending_contact 或 submitted 的总数），用于 Tab 角标展示
+              example:
+                code: 0
+                message: success
+                data:
+                  total: 6
+                  page: 1
+                  pageSize: 20
+                  pending_count: 4
+                  items:
+                    - id: "app-001"
+                      phone: "13912345678"
+                      status: pending_contact
+                      user_id: null
+                      store_id: null
+                      store_name: null
+                      store_address: null
+                      store_location_lat: null
+                      store_location_lng: null
+                      store_front_photo: null
+                      store_interior_photo: null
+                      business_intro: null
+                      review_notes: null
+                      created_at: "2026-03-30T06:00:00Z"
+                      updated_at: "2026-03-30T06:00:00Z"
+                    - id: "app-006"
+                      phone: "13500112233"
+                      status: completed
+                      user_id: "user-006"
+                      store_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                      store_name: "国贸CBD店"
+                      store_address: "北京市朝阳区建外大街1号"
+                      store_location_lat: 39.908700
+                      store_location_lng: 116.460500
+                      store_front_photo: "store_front_guomao.jpg"
+                      store_interior_photo: "store_interior_guomao.jpg"
+                      business_intro: "国贸商圈旗舰店，已正式运营。"
+                      review_notes: "资料齐全，审核通过。"
+                      created_at: "2026-03-20T08:00:00Z"
+                      updated_at: "2026-03-23T10:00:00Z"
+
+  # ─── 加盟申请详情 ─────────────────────────────────────────────
+  /join-applications/{applicationId}:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+
+    get:
+      tags: [加盟申请]
+      summary: 获取加盟申请详情
+      description: |
+        返回单条加盟申请的完整信息，包含申请人提交的门店资料（名称、地址、照片、经营介绍等），
+        用于「审核资料」侧面板展示。
+
+        当申请状态为 `completed`（已转正）时，`store_id` 字段返回关联门店的标识。
+      x-status: confirmed
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/JoinApplication'
+              example:
+                code: 0
+                message: success
+                data:
+                  id: "app-004"
+                  phone: "18699887766"
+                  status: submitted
+                  user_id: "user-004"
+                  store_id: null
+                  store_name: "朝阳公园店"
+                  store_address: "北京市朝阳区朝阳公园南路8号"
+                  store_location_lat: 39.934200
+                  store_location_lng: 116.473700
+                  store_front_photo: "store_front_chaoyang.jpg"
+                  store_interior_photo: "store_interior_chaoyang.jpg"
+                  business_intro: "位于朝阳公园南门，周边写字楼密集，工作日客流量大。已有3年咖啡行业从业经验，擅长精品手冲。"
+                  review_notes: null
+                  created_at: "2026-03-27T08:00:00Z"
+                  updated_at: "2026-03-29T14:00:00Z"
+        '404':
+          description: 申请记录不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ─── 发送/重发邀请 ────────────────────────────────────────────
+  /join-applications/{applicationId}/invite:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+
+    post:
+      tags: [加盟申请]
+      summary: 发送或重发加盟邀请
+      description: |
+        向申请人手机号发送密码设置短信邀请。
+
+        **首次邀请**（当前状态为 `pending_contact`）时，原子执行以下操作：
+        1. 为申请人创建平台账号（角色为 `merchant`，暂不绑定门店）
+        2. 将申请人账号标识写入申请记录的 `user_id` 字段
+        3. 将申请状态推进至 `invited`
+
+        **重发邀请**（当前状态为 `invited`）时：仅重新发送短信，申请状态和 `user_id` 保持不变。
+
+        **前提条件：** 申请当前状态必须为 `pending_contact` 或 `invited`，否则返回 409。
+      x-status: confirmed
+      responses:
+        '200':
+          description: 邀请发送成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          application_id:
+                            type: string
+                            format: uuid
+                            description: 申请记录标识
+                          status:
+                            type: string
+                            enum: [invited]
+                            description: 操作后的申请状态
+                          phone:
+                            type: string
+                            description: 接收短信的手机号
+              example:
+                code: 0
+                message: "邀请已发送，密码设置短信已发送至 13912345678"
+                data:
+                  application_id: "app-001"
+                  status: invited
+                  phone: "13912345678"
+        '404':
+          description: 申请记录不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 当前申请状态不允许发送邀请
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 409
+                message: "申请状态为 submitted，不支持发送邀请操作"
+
+  # ─── 通过审核·一键开店 ────────────────────────────────────────
+  /join-applications/{applicationId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+
+    post:
+      tags: [加盟申请]
+      summary: 通过审核·一键开店
+      description: |
+        审核通过加盟申请，并原子执行以下三步操作（任意步骤失败则整体回滚，不产生半完成状态）：
+
+        1. 使用申请资料创建新门店：
+           - 名称取 `store_name`，地址取 `store_address`，坐标取 `store_location_lat/lng`，简介取 `business_intro`
+           - 初始营业状态固定为 `active`（营业中）
+        2. 将申请人账号角色记录绑定至新创建的门店（写入该账号的 `store_id`）
+        3. 将申请状态更新为 `completed`，同时将新门店标识写入申请的 `store_id` 字段，
+           并可选写入审核备注（`review_notes`）
+
+        **前提条件：** 申请当前状态必须为 `submitted`，否则返回 409。
+      x-status: confirmed
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                review_notes:
+                  type: string
+                  description: 审核备注（可选），将写入申请记录的 review_notes 字段
+            example:
+              review_notes: "资料齐全，审核通过。"
+      responses:
+        '200':
+          description: 审核通过，门店已创建
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          application_id:
+                            type: string
+                            format: uuid
+                            description: 申请记录标识
+                          application_status:
+                            type: string
+                            enum: [completed]
+                            description: 操作后的申请状态
+                          store_id:
+                            type: string
+                            format: uuid
+                            description: 新创建的门店标识
+                          store_name:
+                            type: string
+                            description: 新创建的门店名称
+              example:
+                code: 0
+                message: "审核通过，门店「朝阳公园店」已创建"
+                data:
+                  application_id: "app-004"
+                  application_status: completed
+                  store_id: "new-store-uuid-0001"
+                  store_name: "朝阳公园店"
+        '404':
+          description: 申请记录不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 当前申请状态不允许审核（状态不为 submitted）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 409
+                message: "申请状态为 completed，无法重复审核"
+        '500':
+          description: 原子操作执行失败，已回滚
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 500
+                message: "门店创建失败，操作已回滚，请重试"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 使用登录接口返回的 access_token，格式为 Bearer <token>
+
+  parameters:
+    StoreId:
+      name: storeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: 门店 ID
+
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: 账号记录 ID
+
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: 加盟申请 ID
+
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+      description: 页码，从 1 开始
+
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      description: 每页条数
+
+  schemas:
+
+    # ── 通用响应结构 ──────────────────────────────────────────────
+    Response:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          type: integer
+          description: 业务状态码，0 表示成功
+          example: 0
+        message:
+          type: string
+          example: success
+        data:
+          description: 业务数据，类型因接口而异
+
+    PagedResponse:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          type: integer
+          example: 0
+        message:
+          type: string
+          example: success
+        data:
+          type: object
+          required: [total, page, pageSize, items]
+          properties:
+            total:
+              type: integer
+              description: 符合条件的总记录数
+            page:
+              type: integer
+              description: 当前页码（从 1 开始）
+            pageSize:
+              type: integer
+              description: 每页条数
+            items:
+              type: array
+              description: 当前页数据列表
+              items: {}
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: integer
+          description: 错误码
+        message:
+          type: string
+          description: 错误描述
+
+    # ── 业务实体 Schema ───────────────────────────────────────────
+    Store:
+      x-status: confirmed
+      type: object
+      required: [id, name, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: 门店唯一标识，系统生成，不可修改
+        name:
+          type: string
+          description: 门店名称
+        status:
+          type: string
+          enum: [active, inactive, renovating]
+          description: |
+            营业状态：
+            - `active`：营业中，允许接单，正常运营
+            - `inactive`：暂停营业，临时停止接单
+            - `renovating`：装修中，门店装修或升级改造
+        address:
+          type: string
+          nullable: true
+          description: 门店详细地址
+        contact_phone:
+          type: string
+          nullable: true
+          description: 门店联系电话
+        head_barista:
+          type: string
+          nullable: true
+          description: 主理咖啡师姓名
+        coffee_machine_model:
+          type: string
+          nullable: true
+          description: 咖啡机型号，通常展示在消费者端
+        grinder_model:
+          type: string
+          nullable: true
+          description: 磨豆机型号，通常展示在消费者端
+        store_description:
+          type: string
+          nullable: true
+          description: 门店简介（特色、环境、历史等），通常展示在消费者端
+        store_message:
+          type: string
+          nullable: true
+          description: 店家寄语，展示给顾客的话
+        longitude:
+          type: number
+          format: decimal
+          nullable: true
+          description: 门店经度，精度至小数点后6位；null 或 0 均表示未填写
+        latitude:
+          type: number
+          format: decimal
+          nullable: true
+          description: 门店纬度，精度至小数点后6位；null 或 0 均表示未填写
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: 创建时间，系统生成
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: 最后更新时间，系统维护
+
+    StoreCreateRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: 门店名称（唯一必填字段）
+        status:
+          type: string
+          enum: [active, inactive, renovating]
+          default: inactive
+          description: 初始营业状态，默认为 inactive（暂停营业）
+        address:
+          type: string
+          description: 门店详细地址
+        contact_phone:
+          type: string
+          description: 门店联系电话
+        head_barista:
+          type: string
+          description: 主理咖啡师姓名
+        coffee_machine_model:
+          type: string
+          description: 咖啡机型号
+        grinder_model:
+          type: string
+          description: 磨豆机型号
+        store_description:
+          type: string
+          description: 门店简介
+        store_message:
+          type: string
+          description: 店家寄语
+        longitude:
+          type: number
+          format: decimal
+          description: 门店经度
+        latitude:
+          type: number
+          format: decimal
+          description: 门店纬度
+
+    StoreUpdateRequest:
+      type: object
+      description: 仅传入需要修改的字段，未传入的字段不会被覆盖
+      properties:
+        name:
+          type: string
+          description: 门店名称
+        address:
+          type: string
+          nullable: true
+          description: 门店详细地址
+        contact_phone:
+          type: string
+          nullable: true
+          description: 门店联系电话
+        head_barista:
+          type: string
+          nullable: true
+          description: 主理咖啡师姓名
+        coffee_machine_model:
+          type: string
+          nullable: true
+          description: 咖啡机型号
+        grinder_model:
+          type: string
+          nullable: true
+          description: 磨豆机型号
+        store_description:
+          type: string
+          nullable: true
+          description: 门店简介
+        store_message:
+          type: string
+          nullable: true
+          description: 店家寄语
+        longitude:
+          type: number
+          format: decimal
+          nullable: true
+          description: 门店经度
+        latitude:
+          type: number
+          format: decimal
+          nullable: true
+          description: 门店纬度
+
+    StoreOverview:
+      x-status: confirmed
+      type: object
+      required: [total_stores, active_stores]
+      properties:
+        total_stores:
+          type: integer
+          description: 全平台门店总数
+        active_stores:
+          type: integer
+          description: 当前营业中（status=active）的门店数量
+
+    StoreDailySummary:
+      x-status: confirmed
+      type: object
+      description: 门店当日经营指标聚合，以平台服务器时区的自然日为统计口径
+      properties:
+        today_orders:
+          type: integer
+          description: 今日订单总数
+        today_orders_change:
+          type: number
+          description: 今日订单数相对昨日的变化百分比（正值为增长，负值为下降），例如 12.0 表示增长 12%
+        today_revenue:
+          type: number
+          format: decimal
+          description: 今日营收总额（元）
+        today_revenue_change:
+          type: number
+          description: 今日营收相对昨日的变化百分比
+        avg_serving_time:
+          type: number
+          description: 平均出餐时间（分钟），参考目标值为 5 分钟
+        completion_rate:
+          type: number
+          description: 订单完成率（百分比，如 98.5 表示 98.5%）
+
+    StoreAccount:
+      x-status: confirmed
+      type: object
+      required: [id, phone, role, enabled, store_id]
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: 账号记录唯一标识
+        phone:
+          type: string
+          pattern: '^1\d{10}$'
+          description: 手机号，作为登录账号名（11位中国大陆手机号）
+        role:
+          type: string
+          enum: [merchant, staff]
+          description: |
+            账号角色：
+            - `merchant`：店主，拥有门店完整管理权限
+            - `staff`：店员，门店运营人员，权限受限
+        enabled:
+          type: boolean
+          description: 账号启用状态，false 表示禁用，禁用后无法登录门店端应用
+        store_id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: 所属门店标识
+
+    LoginLog:
+      x-status: confirmed
+      type: object
+      properties:
+        time:
+          type: string
+          format: date-time
+          description: 登录尝试时间
+        account:
+          type: string
+          description: 登录使用的账号（手机号），未能识别来源时返回 "unknown"
+        ip:
+          type: string
+          description: 登录来源 IP 地址
+        result:
+          type: string
+          enum: [success, failed]
+          description: |
+            登录结果：
+            - `success`：登录成功
+            - `failed`：登录失败
+
+    JoinApplication:
+      x-status: confirmed
+      type: object
+      required: [id, phone, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: 申请唯一标识，系统生成
+        phone:
+          type: string
+          description: 申请人手机号，作为后续账号的登录名
+        status:
+          type: string
+          enum: [pending_contact, invited, submitted, completed]
+          description: |
+            申请进度（单向流转，不可回退）：
+            - `pending_contact`：待处理，已收到申请，尚未联系或发送邀请
+            - `invited`：已邀请，已发送短信邀请，等待申请人完善资料并提交
+            - `submitted`：待审核，申请人已提交完整材料，等待平台审核
+            - `completed`：已转正，审核通过，门店已创建，正式入驻
+        user_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+          description: 关联的平台用户标识，发送邀请后赋值
+        store_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+          description: 审核通过后创建的门店标识
+        store_name:
+          type: string
+          nullable: true
+          description: 申请人填写的拟开门店名称
+        store_address:
+          type: string
+          nullable: true
+          description: 申请人填写的拟开门店地址
+        store_location_lat:
+          type: number
+          format: decimal
+          nullable: true
+          description: 拟开门店纬度
+        store_location_lng:
+          type: number
+          format: decimal
+          nullable: true
+          description: 拟开门店经度
+        store_front_photo:
+          type: string
+          nullable: true
+          description: 门头照片的存储路径或文件名
+        store_interior_photo:
+          type: string
+          nullable: true
+          description: 店内照片的存储路径或文件名
+        business_intro:
+          type: string
+          nullable: true
+          description: 申请人填写的经营情况介绍
+        review_notes:
+          type: string
+          nullable: true
+          description: 平台审核备注，审核通过时由运营人员填写
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: 申请提交时间
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: 最后状态更新时间

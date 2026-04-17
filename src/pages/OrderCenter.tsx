@@ -1,8 +1,6 @@
 import { useState, useMemo } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Download, Search, Filter, Loader2, CalendarDays } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, Download, Search, Loader2, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "sonner";
-import * as XLSX from "xlsx";
+import { useOrders, useOrdersSummary, useOrdersExport } from "@/hooks/use-orders";
 
 const statusMap: Record<string, { label: string; class: string }> = {
   pending: { label: "待处理", class: "bg-orange-400/15 text-orange-400 border-orange-400/30" },
@@ -41,36 +39,25 @@ export default function OrderCenter() {
   const [dateTo, setDateTo] = useState<Date | undefined>(new Date());
   const [statusFilter, setStatusFilter] = useState("all");
   const [keyword, setKeyword] = useState("");
-  const [exporting, setExporting] = useState(false);
 
-  const { data: orders = [], isLoading } = useQuery({
-    queryKey: ["order-center", storeId, dateFrom?.toISOString(), dateTo?.toISOString(), statusFilter],
-    queryFn: async () => {
-      let query = supabase
-        .from("orders")
-        .select("*, stores!inner(name), coupons(name)")
-        .order("created_at", { ascending: false })
-        .limit(500);
+  const filters = {
+    storeId,
+    startDate: dateFrom,
+    endDate: dateTo,
+    status: statusFilter,
+    keyword,
+  };
 
-      if (storeId) query = query.eq("store_id", storeId);
-      if (dateFrom) query = query.gte("created_at", dateFrom.toISOString());
-      if (dateTo) {
-        const end = new Date(dateTo);
-        end.setHours(23, 59, 59, 999);
-        query = query.lte("created_at", end.toISOString());
-      }
-      if (statusFilter !== "all") query = query.eq("status", statusFilter as "pending" | "making" | "delivering" | "completed" | "cancelled");
+  const { data: listData, isLoading } = useOrders(filters);
+  const { data: summary } = useOrdersSummary(filters);
+  const { refetch: fetchExport, isFetching: exporting } = useOrdersExport(filters);
 
-      const { data, error } = await query;
-      if (error) throw error;
-      return data || [];
-    },
-  });
+  const orders = listData?.items ?? [];
 
   const filtered = useMemo(() => {
     if (!keyword) return orders;
     const kw = keyword.toLowerCase();
-    return orders.filter((o: any) =>
+    return orders.filter((o) =>
       o.order_no?.toLowerCase().includes(kw) ||
       o.customer_name?.toLowerCase().includes(kw) ||
       o.customer_phone?.includes(kw)
@@ -78,30 +65,21 @@ export default function OrderCenter() {
   }, [orders, keyword]);
 
   const handleExport = async () => {
-    setExporting(true);
     try {
-      const rows = filtered.map((o: any) => ({
-        "订单号": o.order_no,
-        "下单时间": format(new Date(o.created_at), "yyyy-MM-dd HH:mm:ss"),
-        "商品总额": Number(o.total_amount).toFixed(2),
-        "优惠券": (o.coupons as any)?.name || "-",
-        "券抵扣": Number(o.coupon_discount || 0).toFixed(2),
-        "KAKA豆抵扣": Number(o.kaka_bean_discount || 0).toFixed(2),
-        "消耗豆数": Number(o.kaka_bean_count || 0),
-        "实付金额": (Number(o.total_amount) - Number(o.coupon_discount || 0) - Number(o.kaka_bean_discount || 0)).toFixed(2),
-        "支付方式": o.payment_method || "微信支付",
-        "返豆": Number(o.bean_reward || 0),
-        "状态": statusMap[o.status]?.label || o.status,
-      }));
-      const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.json_to_sheet(rows);
-      XLSX.utils.book_append_sheet(wb, ws, "订单明细");
-      XLSX.writeFile(wb, `订单明细_${storeName}_${format(new Date(), "yyyyMMdd")}.xlsx`);
+      const result = await fetchExport();
+      if (!result.data) {
+        toast.error("导出失败");
+        return;
+      }
+      const url = URL.createObjectURL(result.data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `订单明细_${storeName}_${format(new Date(), "yyyyMMdd")}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
       toast.success("导出成功");
-    } catch (e) {
+    } catch {
       toast.error("导出失败");
-    } finally {
-      setExporting(false);
     }
   };
 
@@ -145,12 +123,14 @@ export default function OrderCenter() {
               selected={dateFrom}
               onSelect={setDateFrom}
               className="p-3 pointer-events-auto"
+              classNames={{ day_today: "ring-1 ring-inset ring-muted-foreground/50 font-bold" }}
             />
             <Calendar
               mode="single"
               selected={dateTo}
               onSelect={setDateTo}
               className="p-3 pointer-events-auto border-l border-border"
+              classNames={{ day_today: "ring-1 ring-inset ring-muted-foreground/50 font-bold" }}
             />
           </PopoverContent>
         </Popover>
@@ -189,42 +169,42 @@ export default function OrderCenter() {
       <div className="flex items-center gap-6 py-2 px-3 bg-card rounded border border-secondary flex-shrink-0 text-xs">
         <div>
           <span className="text-muted-foreground">共</span>
-          <span className="font-mono font-bold text-foreground ml-1">{filtered.length}</span>
+          <span className="font-mono font-bold text-foreground ml-1">{summary?.order_count ?? filtered.length}</span>
           <span className="text-muted-foreground ml-1">笔</span>
         </div>
         <div className="w-px h-4 bg-secondary" />
         <div>
           <span className="text-muted-foreground">总额</span>
           <span className="font-mono font-bold text-success ml-1">
-            ¥{filtered.reduce((s: number, o: any) => s + Number(o.total_amount), 0).toLocaleString()}
+            ¥{(summary?.total_amount_sum ?? filtered.reduce((s, o) => s + Number(o.total_amount), 0)).toLocaleString()}
           </span>
         </div>
         <div className="w-px h-4 bg-secondary" />
         <div>
           <span className="text-muted-foreground">券抵扣</span>
           <span className="font-mono font-bold text-orange-400 ml-1">
-            ¥{filtered.reduce((s: number, o: any) => s + Number(o.coupon_discount || 0), 0).toLocaleString()}
+            ¥{(summary?.coupon_discount_sum ?? filtered.reduce((s, o) => s + Number(o.coupon_discount || 0), 0)).toLocaleString()}
           </span>
         </div>
         <div className="w-px h-4 bg-secondary" />
         <div>
           <span className="text-muted-foreground">豆抵扣</span>
           <span className="font-mono font-bold text-amber-400 ml-1">
-            ¥{filtered.reduce((s: number, o: any) => s + Number(o.kaka_bean_discount || 0), 0).toLocaleString()}
+            ¥{(summary?.kaka_bean_discount_sum ?? filtered.reduce((s, o) => s + Number(o.kaka_bean_discount || 0), 0)).toLocaleString()}
           </span>
         </div>
         <div className="w-px h-4 bg-secondary" />
         <div>
           <span className="text-muted-foreground">实付</span>
           <span className="font-mono font-bold text-primary ml-1">
-            ¥{filtered.reduce((s: number, o: any) => s + Number(o.total_amount) - Number(o.coupon_discount || 0) - Number(o.kaka_bean_discount || 0), 0).toLocaleString()}
+            ¥{(summary?.paid_amount_sum ?? filtered.reduce((s, o) => s + Number(o.paid_amount || 0), 0)).toLocaleString()}
           </span>
         </div>
         <div className="w-px h-4 bg-secondary" />
         <div>
           <span className="text-muted-foreground">返豆</span>
           <span className="font-mono font-bold text-cyan-400 ml-1">
-            {filtered.reduce((s: number, o: any) => s + Number(o.bean_reward || 0), 0).toLocaleString()}
+            {(summary?.bean_reward_sum ?? filtered.reduce((s, o) => s + Number(o.bean_reward || 0), 0)).toLocaleString()}
           </span>
         </div>
       </div>
@@ -259,19 +239,17 @@ export default function OrderCenter() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((o: any) => {
-                  const couponName = (o.coupons as any)?.name;
+                filtered.map((o) => {
                   const couponDiscount = Number(o.coupon_discount || 0);
                   const kakaBeanDiscount = Number(o.kaka_bean_discount || 0);
                   const kakaBeanCount = Number(o.kaka_bean_count || 0);
-                  const actualPay = Number(o.total_amount) - couponDiscount - kakaBeanDiscount;
                   const beanReward = Number(o.bean_reward || 0);
                   const paymentMethod = o.payment_method || "微信支付";
                   const st = statusMap[o.status] || statusMap.pending;
                   const items = Array.isArray(o.items) ? o.items : [];
-                  const itemsSummary = items.map((it: any) => `${it.name} x${it.qty}`).join(", ");
+                  const itemsSummary = items.map((it) => `${it.name} x${it.qty}`).join(", ");
                   return (
-                    <TableRow key={o.id} className="hover:bg-primary/5">
+                    <TableRow key={o.order_no} className="hover:bg-primary/5">
                       <TableCell className="font-mono text-xs py-2">{o.order_no}</TableCell>
                       <TableCell className="font-mono text-xs py-2 text-muted-foreground">
                         {format(new Date(o.created_at), "MM-dd HH:mm")}
@@ -286,7 +264,7 @@ export default function OrderCenter() {
                         {couponDiscount > 0 ? (
                           <span className="text-orange-400">
                             -¥{couponDiscount.toFixed(2)}
-                            {couponName && <span className="text-muted-foreground ml-1 text-[10px]">({couponName})</span>}
+                            {o.coupon_name && <span className="text-muted-foreground ml-1 text-[10px]">({o.coupon_name})</span>}
                           </span>
                         ) : (
                           <span className="text-muted-foreground">-</span>
@@ -303,7 +281,7 @@ export default function OrderCenter() {
                         )}
                       </TableCell>
                       <TableCell className="font-mono text-xs py-2 text-right font-bold text-primary">
-                        ¥{actualPay.toFixed(2)}
+                        ¥{Number(o.paid_amount).toFixed(2)}
                       </TableCell>
                       <TableCell className="text-xs py-2">
                         {paymentMethod.includes("+") ? (

@@ -1,0 +1,111 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import request from '@/lib/request'
+
+export interface Product {
+  id: string
+  name: string
+  price: number
+  isActive: boolean
+  imageUrl: string | null
+  bomConfigured: boolean
+}
+
+export interface Material {
+  id: string
+  name: string
+  mainCategory: string
+  subCategory: string
+  category: string
+  unitPurchase: string
+  unitUsage: string
+  conversionRate: number
+  supplyMode: string
+  cost: number
+  minPackageUnit?: number
+  fullCapacity?: number
+  iconUrl?: string | null
+  usagePerCup?: number
+}
+
+interface CreateProductPayload {
+  name: string
+  price: number
+  isActive: boolean
+  imageUrl?: string | null
+}
+
+interface CreateMaterialPayload {
+  name: string
+  mainCategory: string
+  subCategory: string
+  category: string
+  unitPurchase: string
+  unitUsage: string
+  conversionRate: number
+  supplyMode: string
+  purchasePrice?: number
+  minPackageUnit?: number
+  fullCapacity?: number
+  iconUrl?: string | null
+  usagePerCup?: number
+}
+
+// ── Products ─────────────────────────────────────────────────────────────────
+
+export function useProducts() {
+  return useQuery({
+    queryKey: ['supply', 'products'],
+    queryFn: () => request.get<Product[]>('/supply/products'),
+  })
+}
+
+export function useCreateProduct() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: CreateProductPayload) => request.post('/supply/products', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['supply', 'products'] }),
+  })
+}
+
+export function useUpdateProduct() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...data }: { id: string } & Partial<CreateProductPayload>) =>
+      request.put(`/supply/products/${id}`, data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['supply', 'products'] }),
+  })
+}
+
+// ── Materials ─────────────────────────────────────────────────────────────────
+
+export function useMaterials() {
+  return useQuery({
+    queryKey: ['supply', 'materials'],
+    queryFn: () => request.get<Material[]>('/supply/materials'),
+  })
+}
+
+export function useCreateMaterial() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: CreateMaterialPayload) => request.post('/supply/materials', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['supply', 'materials'] }),
+  })
+}
+
+export function useUpdateMaterial() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...data }: { id: string } & Partial<CreateMaterialPayload>) =>
+      request.put(`/supply/materials/${id}`, data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['supply', 'materials'] }),
+  })
+}
+
+export function useDeleteMaterial() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => request.delete(`/supply/materials/${id}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['supply', 'materials'] }),
+  })
+}

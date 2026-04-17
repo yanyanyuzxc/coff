@@ -1,65 +1,9 @@
 import { useState, useMemo } from "react";
 import { ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LabelList } from "recharts";
 import { cn } from "@/lib/utils";
+import { useOperationTrend } from "@/hooks/use-finance";
 
 type TimeRange = "day" | "week" | "month";
-
-// 生成趋势数据
-function generateTrendData(range: TimeRange) {
-  const data = [];
-  const today = new Date();
-  
-  const points = range === "day" ? 7 : range === "week" ? 8 : 6;
-  
-  for (let i = points - 1; i >= 0; i--) {
-    const date = new Date(today);
-    
-    let dateStr: string;
-    if (range === "day") {
-      date.setDate(date.getDate() - i);
-      dateStr = `${date.getMonth() + 1}.${date.getDate()}`;
-    } else if (range === "week") {
-      date.setDate(date.getDate() - i * 7);
-      dateStr = `W${Math.ceil(date.getDate() / 7)}`;
-    } else {
-      date.setMonth(date.getMonth() - i);
-      dateStr = `${date.getMonth() + 1}月`;
-    }
-    
-    const baseRevenue = range === "day" ? 55000 : range === "week" ? 350000 : 1400000;
-    const variance = range === "day" ? 12000 : range === "week" ? 80000 : 300000;
-    
-    const revenue = Math.floor(baseRevenue + Math.random() * variance);
-    
-    // 各项成本占比（基于营收）
-    const freightRate = 0.02 + Math.random() * 0.015;
-    const materialRate = 0.14 + Math.random() * 0.06;
-    const couponRate = 0.015 + Math.random() * 0.02;
-    const storeShareRate = 0.45 + Math.random() * 0.1;
-    
-    const freight = Math.floor(revenue * freightRate);
-    const material = Math.floor(revenue * materialRate);
-    const coupon = Math.floor(revenue * couponRate);
-    const storeShare = Math.floor(revenue * storeShareRate);
-    
-    data.push({
-      date: dateStr,
-      营业额: revenue,
-      运费: freight,
-      运费占比: (freightRate * 100).toFixed(1),
-      物料成本: material,
-      物料成本占比: (materialRate * 100).toFixed(0),
-      投券: coupon,
-      投券占比: (couponRate * 100).toFixed(1),
-      门店分成: storeShare,
-      门店分成占比: (storeShareRate * 100).toFixed(0),
-      // 总成本
-      总成本: freight + material + coupon + storeShare,
-    });
-  }
-  
-  return data;
-}
 
 const COLORS = {
   运费: "#c4d84a",
@@ -82,15 +26,15 @@ const formatAmount = (value: number) => {
 };
 
 // 自定义柱状图标签 - 显示金额和百分比
-const renderBarLabel = (props: any, dataKey: string, data: any[]) => {
+const renderBarLabel = (props: { x: number; y: number; width: number; height: number; index: number }, dataKey: string, data: Record<string, number | string>[]) => {
   const { x, y, width, height, index } = props;
   if (height < 25) return null;
-  
+
   const item = data[index];
   const value = item[dataKey];
   const percentKey = `${dataKey}占比`;
   const percent = item[percentKey];
-  
+
   return (
     <g>
       <text
@@ -102,7 +46,7 @@ const renderBarLabel = (props: any, dataKey: string, data: any[]) => {
         fontSize={9}
         fontWeight={500}
       >
-        {formatAmount(value)}
+        {formatAmount(value as number)}
       </text>
       <text
         x={x + width / 2}
@@ -119,7 +63,7 @@ const renderBarLabel = (props: any, dataKey: string, data: any[]) => {
 };
 
 // 自定义营业额标签
-const renderRevenueLabel = (props: any) => {
+const renderRevenueLabel = (props: { x: number; y: number; value: number }) => {
   const { x, y, value } = props;
   return (
     <text
@@ -137,7 +81,25 @@ const renderRevenueLabel = (props: any) => {
 
 export function OperationTrendChart() {
   const [timeRange, setTimeRange] = useState<TimeRange>("day");
-  const data = useMemo(() => generateTrendData(timeRange), [timeRange]);
+  const { data: trendData, loading } = useOperationTrend(timeRange);
+
+  // Map API data to chart format
+  const data = useMemo(() => {
+    if (!trendData?.items) return [];
+    return trendData.items.map((item) => ({
+      date: item.date,
+      营业额: item.revenue,
+      运费: item.freight,
+      运费占比: (item.freightRate * 100).toFixed(1),
+      物料成本: item.materialCost,
+      物料成本占比: (item.materialRate * 100).toFixed(0),
+      投券: item.couponCost,
+      投券占比: (item.couponRate * 100).toFixed(1),
+      门店分成: item.storeShare,
+      门店分成占比: (item.storeShareRate * 100).toFixed(0),
+      总成本: item.totalCost,
+    }));
+  }, [trendData]);
 
   const formatYAxis = (value: number) => {
     if (value >= 10000) {
@@ -188,6 +150,11 @@ export function OperationTrendChart() {
 
       {/* 图表 */}
       <div className="flex-1 min-h-0">
+        {loading ? (
+          <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
+            加载中...
+          </div>
+        ) : (
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 30, right: 10, left: 5, bottom: 5 }}>
             <XAxis 
@@ -269,6 +236,7 @@ export function OperationTrendChart() {
             </Line>
           </ComposedChart>
         </ResponsiveContainer>
+        )}
       </div>
 
       {/* 图例和说明 */}

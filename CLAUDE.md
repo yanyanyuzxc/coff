@@ -29,10 +29,34 @@ bun run test     # 运行全部测试（Vitest）
 
 ## 后端 API 规范
 
-- **接口文档：** `docs/api-docs.json`（OpenAPI 3.0，110 个接口，20 个控制器）
+- **接口文档（主）：** `docs/api-docs.json`（OpenAPI 3.0，110 个接口，20 个控制器）
+- **接口文档（补充）：** `docs/API/*.yaml`，当 `api-docs.json` 中找不到所需接口时，优先查对应模块的 yaml 文件：
+
+| 模块 | 文件 |
+|---|---|
+| Dashboard | `docs/API/api-dashboard.yaml` |
+| 营销中心 | `docs/API/api-marketing.yaml` |
+| 订单中心 | `docs/API/api-orders.yaml` |
+| 财务中心 | `docs/API/api-finance.yaml` |
+| 用户中心 | `docs/API/api-users.yaml` |
+| 供应链总部 | `docs/API/api-supply-hq.yaml` |
+| 门店管理 | `docs/API/api-merchants.yaml` |
+| SKU 共享配置 | `docs/API/api-sku-share-config.yaml` |
+| 供应链 SKU | `docs/API/api-supply-sku.yaml` |
+| 供应链门店 | `docs/API/api-supply-store.yaml` |
 - **后端地址：** `http://localhost:8083`（`VITE_API_BASE_URL`）
 - **认证：** 所有接口需携带 `Authorization: Bearer <token>`
 - **响应格式：** 统一 `ApiResponse<T>` 包装体，请求层解包，hook 直接拿到 `T`
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {}
+}
+```
+
+> `code === 0` 表示成功，非 0 为业务错误；`request.ts` 拦截器负责检查 code 并解包 `data`，上层只处理 `T`。
 
 | 页面模块 | API 前缀 |
 |---|---|
@@ -117,12 +141,18 @@ src/
 
 ---
 
+## 排查页面问题
+
+当页面数据异常、渲染错误或功能不符合预期时，**主动向用户索要后端实际返回的响应内容**（可让用户打开 DevTools Network 面板复制 Response JSON），不要仅凭接口文档或类型推断，以实际返回为准。
+
+---
+
 ## 模块开发工作流
 
 **迁移现有模块：** 使用 `/migrate-module`
 
 **开发新模块：**
-1. 查 `docs/api-docs.json` 找对应接口
+1. 查 `docs/api-docs.json` 找对应接口；若未找到，再查 `docs/API/<module>.yaml`
 2. 创建 `src/hooks/use-<module>.ts`
 3. 创建页面，在 `src/App.tsx` 注册路由
 4. `bun run dev` 视觉验证

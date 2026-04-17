@@ -831,7 +831,9 @@ export interface SkuShareConfigResponse {
   productId?: string
   productName?: string
   price?: number
-  shareRate?: number
+  shareMode?: string      // 'RATE' | 'FIXED_AMOUNT'
+  shareRate?: number      // 0~1，shareMode=RATE 时有值
+  shareAmount?: number    // 元，shareMode=FIXED_AMOUNT 时有值
   updatedAt?: string
 }
 
@@ -841,8 +843,9 @@ export interface SkuShareConfigListResponse {
 }
 
 export interface SetSkuShareRequest {
-  /** 0–1 */
-  shareRate: number
+  shareMode: string       // 'RATE' | 'FIXED_AMOUNT'
+  shareRate?: number      // 0~1
+  shareAmount?: number    // 元，>=0
 }
 
 // ---------------------------------------------------------------------------

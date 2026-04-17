@@ -1,19 +1,15 @@
-import { useState, useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Users } from "lucide-react";
+import { useAudienceEstimate } from "@/hooks/use-marketing";
+import { parseAudienceConfig } from "./audience-config";
+import type { AudienceConfig } from "./audience-config";
 
-export interface AudienceConfig {
-  tags: string[];
-  recencyMin: string;
-  recencyMax: string;
-  frequencyMin: string;
-  frequencyMax: string;
-  monetaryMin: string;
-  monetaryMax: string;
-}
+export type { AudienceConfig } from "./audience-config";
+export { defaultAudienceConfig } from "./audience-config";
 
 interface AudienceFilterProps {
   value: AudienceConfig;
@@ -27,29 +23,29 @@ const presetTags = [
   { key: "active", label: "活跃老客", desc: "近7天下单" },
 ];
 
-export const defaultAudienceConfig: AudienceConfig = {
-  tags: [],
-  recencyMin: "",
-  recencyMax: "",
-  frequencyMin: "",
-  frequencyMax: "",
-  monetaryMin: "",
-  monetaryMax: "",
-};
-
 export function AudienceFilter({ value, onChange }: AudienceFilterProps) {
-  const estimatedCount = useMemo(() => {
-    // Mock estimation based on filters
-    let base = 2480;
-    if (value.tags.includes("new")) base = Math.min(base, 620);
-    if (value.tags.includes("sleeping")) base = Math.min(base, 340);
-    if (value.tags.includes("highValue")) base = Math.min(base, 496);
-    if (value.tags.includes("active")) base = Math.min(base, 870);
-    if (value.recencyMax) base = Math.min(base, Math.round(2480 * (Number(value.recencyMax) / 90)));
-    if (value.frequencyMin && Number(value.frequencyMin) > 3) base = Math.round(base * 0.4);
-    if (value.monetaryMin && Number(value.monetaryMin) > 200) base = Math.round(base * 0.3);
-    return Math.max(base, 12);
-  }, [value]);
+  const estimateMutation = useAudienceEstimate();
+  const tagsKey = value.tags.join(",");
+
+  useEffect(() => {
+    const parsed = parseAudienceConfig(value);
+    const isEmpty =
+      parsed.audienceTags.length === 0 &&
+      parsed.recencyMin === null && parsed.recencyMax === null &&
+      parsed.frequencyMin === null && parsed.frequencyMax === null &&
+      parsed.monetaryMin === null && parsed.monetaryMax === null;
+    if (isEmpty) return;
+    estimateMutation.mutate({ targetSegment: "all", ...parsed });
+  // estimateMutation is intentionally omitted — it changes every render
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    tagsKey,
+    value.recencyMin, value.recencyMax,
+    value.frequencyMin, value.frequencyMax,
+    value.monetaryMin, value.monetaryMax,
+  ]);
+
+  const estimatedCount = estimateMutation.data?.estimatedCount ?? "-";
 
   const toggleTag = (tag: string) => {
     const next = value.tags.includes(tag) ? value.tags.filter((t) => t !== tag) : [...value.tags, tag];
@@ -66,7 +62,7 @@ export function AudienceFilter({ value, onChange }: AudienceFilterProps) {
         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">用户画像筛选</h3>
         <Badge variant="outline" className="gap-1 text-xs border-primary/40 text-primary">
           <Users className="w-3 h-3" />
-          预估覆盖 {estimatedCount.toLocaleString()} 人
+          预估覆盖 {typeof estimatedCount === "number" ? estimatedCount.toLocaleString() : estimatedCount} 人
         </Badge>
       </div>
 

@@ -1,6 +1,51 @@
-import { Settings } from "lucide-react";
-import { PagePlaceholder } from "@/components/PagePlaceholder";
+import { useState } from 'react'
+import { Settings, Percent } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { SkuSharePanel } from '@/components/settings/SkuSharePanel'
+
+const NAV_ITEMS = [
+  { id: 'sku-share', label: 'SKU 分成配置', icon: Percent },
+] as const
+
+type NavId = (typeof NAV_ITEMS)[number]['id']
 
 export default function SettingsPage() {
-  return <PagePlaceholder title="设置模块" icon={Settings} />;
+  const [activeNav, setActiveNav] = useState<NavId>('sku-share')
+
+  return (
+    <div className="h-full flex flex-col overflow-hidden">
+      {/* 页头 */}
+      <div className="flex items-center gap-3 mb-4 flex-shrink-0">
+        <Settings className="w-5 h-5 text-primary" />
+        <h1 className="text-lg font-semibold text-foreground">设置</h1>
+      </div>
+
+      {/* 主体：左侧分类导航 + 右侧面板 */}
+      <div className="flex flex-1 gap-4 overflow-hidden">
+        {/* 左侧分类导航 */}
+        <nav className="w-44 flex-shrink-0 rounded-lg border border-border bg-card p-2 space-y-1 self-start">
+          {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setActiveNav(id)}
+              className={cn(
+                'w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-all duration-150',
+                activeNav === id
+                  ? 'bg-primary/15 text-primary font-medium'
+                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+              )}
+            >
+              <Icon className="w-4 h-4 flex-shrink-0" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+
+        {/* 右侧内容面板 */}
+        <div className="flex-1 overflow-hidden">
+          {activeNav === 'sku-share' && <SkuSharePanel />}
+        </div>
+      </div>
+    </div>
+  )
 }

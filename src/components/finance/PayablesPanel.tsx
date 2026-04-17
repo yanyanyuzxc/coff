@@ -1,5 +1,5 @@
-import { ArrowUpRight, Package, Store, Truck, Cpu, Ticket } from "lucide-react";
-import { useFinanceSummary } from "@/hooks/use-finance";
+import { ArrowUpRight, Package, Store, Truck, Cpu, Ticket, MoreHorizontal } from "lucide-react";
+import { usePayables } from "@/hooks/use-finance";
 import { cn } from "@/lib/utils";
 
 interface PayableItemProps {
@@ -40,25 +40,26 @@ function PayableItem({ icon, label, value, percentage }: PayableItemProps) {
   );
 }
 
+// Map API category string to icon
+function categoryIcon(category: string) {
+  if (category.includes("物料")) return <Package className="w-3.5 h-3.5" />;
+  if (category.includes("门店") || category.includes("结算")) return <Store className="w-3.5 h-3.5" />;
+  if (category.includes("运")) return <Truck className="w-3.5 h-3.5" />;
+  if (category.includes("API") || category.includes("api")) return <Cpu className="w-3.5 h-3.5" />;
+  if (category.includes("券") || category.includes("优惠")) return <Ticket className="w-3.5 h-3.5" />;
+  return <MoreHorizontal className="w-3.5 h-3.5" />;
+}
+
 export function PayablesPanel() {
-  const { data, loading } = useFinanceSummary();
+  const { data, loading } = usePayables();
 
-  const orderRevenue = data.totalRevenue;
-  const materialCost = data.materialCost;
-  const storeShare = data.pendingSettlement;
-  const shippingCost = orderRevenue * 0.03;
-  const apiCost = orderRevenue * 0.01;
-  const couponCost = data.couponCost;
-
-  const totalPayable = materialCost + storeShare + shippingCost + apiCost + couponCost;
-
-  const payables = [
-    { icon: <Package className="w-3.5 h-3.5" />, label: "物料", value: materialCost, percentage: (materialCost / totalPayable) * 100 },
-    { icon: <Store className="w-3.5 h-3.5" />, label: "门店分成", value: storeShare, percentage: (storeShare / totalPayable) * 100 },
-    { icon: <Truck className="w-3.5 h-3.5" />, label: "运费", value: shippingCost, percentage: (shippingCost / totalPayable) * 100 },
-    { icon: <Cpu className="w-3.5 h-3.5" />, label: "API调用费", value: apiCost, percentage: (apiCost / totalPayable) * 100 },
-    { icon: <Ticket className="w-3.5 h-3.5" />, label: "投券费", value: couponCost, percentage: (couponCost / totalPayable) * 100 },
-  ];
+  const totalPayable = data?.totalPayable ?? 0;
+  const payables = data?.items.map((item) => ({
+    icon: categoryIcon(item.category),
+    label: item.category,
+    value: item.amount,
+    percentage: item.percentage,
+  })) ?? [];
 
   const formatValue = (v: number) => {
     if (v >= 10000) {

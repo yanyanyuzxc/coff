@@ -16,21 +16,21 @@
 |---|---|---|---|---|
 | Dashboard | `/dashboard` | Supabase realtime + Mock | ✅ 已完成 | 对接 `/dashboard/kpi`、`/dashboard/orders/stream`、`/dashboard/stores/map`、`/dashboard/alerts`；轮询替代 Supabase realtime |(TODO门店地图优化)
 | 门店管理 | `/merchants` | Supabase + Mock | ✅ 已完成 | 对接 `/stores/*`（列表/创建/更新/删除/状态/概览/日汇总/账号/日志）、`/join-applications/*`（列表/邀请/审批）；`StoreData` 字段已从 snake_case 迁移到 camelCase |
-| 用户中心 | `/users` | 全 Mock | ⬜ 未开始 | 无独立 hook |
-| 营销中心 | `/marketing` | 全 Mock | ⬜ 未开始 | 无独立 hook |
-| 财务中心 | `/finance` | Mock fallback | ⬜ 未开始 | `use-finance.ts` |
-| 订单中心 | `/orders` | 全 Mock | ⬜ 未开始 | 无独立 hook |
-| 供应链总览 | `/supply` | 全 Mock | ⬜ 未开始 | |
-| 供应链 - Dashboard | `/supply/dashboard` | 全 Mock | ⬜ 未开始 | |
-| 供应链 - SKU | `/supply/sku` | 全 Mock | ⬜ 未开始 | |
-| 供应链 - BOM | `/supply/bom` | 全 Mock | ⬜ 未开始 | |
+| 用户中心 | `/users` | 全 Mock | ✅ 已完成 | 对接 `/users/overview`、`/users/segments`、`/users/insights`、`/users/repurchase-trend`、`/users/segments/{id}/coupons`、POST `/users/segments/{id}/send-coupon`、`/reviews/stats`、`/reviews`；Supabase realtime 替换为 TanStack Query |
+| 营销中心 | `/marketing` | 全 Mock | ✅ 已完成 | 对接 `/marketing/overview`、`/marketing/analytics/campaigns`、`/marketing/analytics/coupons`、`/coupons/*`（列表/创建/更新/状态）、`/campaigns/*`（列表/创建/状态）、`/campaigns/audience-estimate`、`GET /users/coupons?phone=`（用户手机号反查） |
+| 财务中心 | `/finance` | Mock fallback | ✅ 已完成 | 对接 `/finance/summary`、`/finance/cashflow`、`/finance/operation-trend`、`/finance/fund-pool`、`/finance/payables`、`/finance/settlements`、`POST /finance/settlements/{id}/confirm`；Supabase 全部移除 |
+| 订单中心 | `/orders` | 全 Mock | ✅ 已完成 | 对接 `GET /orders`（分页列表）、`GET /orders/summary`（汇总栏聚合统计）、`GET /orders/export`（服务端导出，替换前端 xlsx 生成） |
+| 供应链总览 | `/supply` | 全 Mock | ✅ 已完成 | 纯静态导航卡片，无动态数据，无需 API 对接 |
+| 供应链 - Dashboard | `/supply/dashboard` | 全 Mock | ✅ 已完成 | 对接 `GET /supply/dos-snapshot`，移除 4 张 Supabase 表查询及前端 DoS 计算，dos 状态由前端阈值重新映射确保一致性 |
+| 供应链 - SKU | `/supply/sku` | 全 Mock | ✅ 已完成 | 对接 `GET/POST /supply/products`、`PUT /supply/products/{id}`、`GET/POST /supply/materials`、`PUT/DELETE /supply/materials/{id}`；字段 snake_case→camelCase，`bomConfigured` 直接从列表接口取，移除独立 BOM recipes 查询 |
+| 供应链 - BOM | `/supply/bom` | 全 Mock | ✅ 已完成 | 对接 `GET /supply/products/{id}/bom`、`POST .../bom/items`、`PUT .../bom/items/{itemId}`、`DELETE .../bom/items/{itemId}`；`totalCostPerCup` 由后端计算，移除前端单杯成本计算；复用 use-supply-sku.ts 的 useProducts/useMaterials |
 
-| 供应链 - 补货申请 | `/supply/request` | 全 Mock | ⬜ 未开始 | |
-| 供应链 - 铺货 | `/supply/push` | 全 Mock | ⬜ 未开始 | |
-| 供应链 - 库存调整 | `/supply/adjust` | 全 Mock | ⬜ 未开始 | |
-| 供应链 - 总仓 | `/supply/hq-warehouse` | 全 Mock | ⬜ 未开始 | |
-| 供应链 - 门店库存 | `/supply/store-inventory` | 全 Mock | ⬜ 未开始 | |
-| 设置 | `/settings` | — | ⬜ 未开始 | |
+| 供应链 - 补货申请 | `/supply/request` | 全 Mock | ✅ 已完成 | 对接 `POST /supply/merchant-requests`；字段 `quantity→actualQty`、`notes→reason`（顶层必填）；复用 useStores(activeStores) 和 useMaterials() |
+| 供应链 - 铺货 | `/supply/push` | 全 Mock | ✅ 已完成 | 对接 `GET /supply/replenishment-suggestions`、`GET /supply/replenishment/export`（Blob下载）、`POST /supply/replenishment/dispatch`；移除4张Supabase表查询及前端铺货量计算；summary 字段直接用后端返回值 |
+| 供应链 - 库存调整 | `/supply/adjust` | 全 Mock | ✅ 已完成 | 对接 `GET /supply/inventory-adjustments`、`POST /supply/inventory-adjustments`（含 forceConfirm）、`GET /supply/stores/{id}/inventory/snapshot`；移除3张Supabase表操作；`currentQuantity` 替代旧 `current_quantity`；日志字段全camelCase |
+| 供应链 - 总仓 | `/supply/hq-warehouse` | 全 Mock | ✅ 已完成 | 对接 `GET/POST hq-inventory/adjust`、`GET/POST hq-inbounds`、`GET hq-outbounds`、`POST .../ship`、`GET .../delivery-note`（JSON→打印）、`GET direct-supply-ledger`；移除全部 Supabase 多表操作；pendingShipmentQty 内嵌库存列表无需单独查询 |
+| 供应链 - 门店库存 | `/supply/store-inventory` | 全 Mock | ✅ 已完成 | 对接 dos-snapshot(看板)、replenishment-policies/batch-apply(策略)、replenishment-suggestions+dispatch+auto-mode(推配)、merchant-requests CRUD+export(要货)、stocktake/confirm+export(盘点)；移除全部 Mock 常量和 initStores/initRequests；复用已有 hook |
+| 设置 | `/settings` | — | ✅ 已完成 | 对接 `GET/PUT/DELETE /supply/sku-share-configs`；左侧导航预留扩展口，当前仅 SKU 分成配置板块；支持 RATE（按比例）和 FIXED_AMOUNT（固定金额）双模式行内编辑 |
 
 ## 状态说明
 

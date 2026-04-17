@@ -1,6 +1,4 @@
-import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { useState, useEffect, useMemo } from "react";
 import { Plus, Save, Trash2, Coffee, Package } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,112 +7,57 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-
-type Product = {
-  id: string;
-  name: string;
-  price: number;
-  is_active: boolean;
-  image_url: string | null;
-};
-
-type Material = {
-  id: string;
-  name: string;
-  unit_usage: string;
-  category: string;
-  main_category: string;
-  sub_category: string;
-  cost: number;
-  conversion_rate: number;
-};
-
-type BomRecipe = {
-  id: string;
-  product_id: string;
-  material_id: string;
-  usage_quantity: number;
-};
+import { useProducts, useMaterials, type Material } from "@/hooks/use-supply-sku";
+import { useProductBom, useAddBomItems, useUpdateBomItem, useDeleteBomItem } from "@/hooks/use-supply-bom";
 
 /**
- * BOM准入规则：只有食材类 + 包材·杯具 可以进入配方
+ * BOM 准入规则：只有食材类 + 包材·杯具 可以进入配方
  * 打包物严禁出现在配方选择列表中
  */
 const isBomEligible = (m: Material): boolean => {
-  if (m.main_category === "食材") return true;
-  if (m.main_category === "包材" && m.sub_category === "杯具") return true;
+  if (m.mainCategory === "食材") return true;
+  if (m.mainCategory === "包材" && m.subCategory === "杯具") return true;
   return false;
 };
 
 export default function SupplyBOM() {
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [newRecipes, setNewRecipes] = useState<{ materialId: string; quantity: number }[]>([]);
-  const queryClient = useQueryClient();
 
-  const { data: products = [] } = useQuery({
-    queryKey: ["sku_products_active"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("sku_products")
-        .select("*")
-        .eq("is_active", true)
-        .order("name");
-      if (error) throw error;
-      return data as Product[];
-    },
-  });
+  const { data: products = [] } = useProducts();
+  const { data: allMaterials = [] } = useMaterials();
 
-  // Fetch all materials, then filter for BOM eligibility on the client
-  const { data: allMaterials = [] } = useQuery({
-    queryKey: ["sku_materials_all"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("sku_materials")
-        .select("id, name, unit_usage, category, main_category, sub_category, cost, conversion_rate")
-        .order("name");
-      if (error) throw error;
-      return data as Material[];
-    },
-  });
+  const activeProducts = useMemo(() => products.filter((p) => p.isActive), [products]);
+  const bomMaterials = useMemo(() => allMaterials.filter(isBomEligible), [allMaterials]);
+  const materialMap = useMemo(
+    () => new Map(allMaterials.map((m) => [m.id, m])),
+    [allMaterials]
+  );
 
-  // Only BOM-eligible materials for the selector
-  const bomMaterials = allMaterials.filter(isBomEligible);
+  const { data: bom, isLoading: bomLoading } = useProductBom(selectedProductId);
+  const bomItems = bom?.items ?? [];
 
-  const { data: recipes = [], isLoading: recipesLoading } = useQuery({
-    queryKey: ["bom_recipes", selectedProductId],
-    queryFn: async () => {
-      if (!selectedProductId) return [];
-      const { data, error } = await supabase
-        .from("bom_recipes")
-        .select("*")
-        .eq("product_id", selectedProductId);
-      if (error) throw error;
-      return data as BomRecipe[];
-    },
-    enabled: !!selectedProductId,
-  });
+  const addItemsMutation = useAddBomItems(selectedProductId);
+  const updateItemMutation = useUpdateBomItem(selectedProductId);
+  const deleteItemMutation = useDeleteBomItem(selectedProductId);
 
   useEffect(() => {
-    if (products.length > 0 && !selectedProductId) setSelectedProductId(products[0].id);
-  }, [products, selectedProductId]);
+    if (activeProducts.length > 0 && !selectedProductId) {
+      setSelectedProductId(activeProducts[0].id);
+    }
+  }, [activeProducts]); // intentionally omit selectedProductId: only auto-select when list first loads
 
   useEffect(() => { setNewRecipes([]); }, [selectedProductId]);
 
-  const selectedProduct = products.find((p) => p.id === selectedProductId);
-  const getMaterial = (materialId: string) => allMaterials.find((m) => m.id === materialId);
+  const selectedProduct = activeProducts.find((p) => p.id === selectedProductId);
 
-  // Calculate single-cup cost = sum of (usage_quantity * cost / conversion_rate)
-  const cupCost = recipes.reduce((sum, r) => {
-    const mat = getMaterial(r.material_id);
-    if (!mat) return sum;
-    return sum + r.usage_quantity * (mat.cost / (mat.conversion_rate || 1));
-  }, 0);
-
-  const availableMaterials = bomMaterials.filter(
-    (m) =>
-      !recipes.some((r) => r.material_id === m.id) &&
-      !newRecipes.some((nr) => nr.materialId === m.id)
-  );
+  const availableMaterials = useMemo(() => {
+    const usedIds = new Set([
+      ...bomItems.map((item) => item.materialId),
+      ...newRecipes.map((nr) => nr.materialId),
+    ]);
+    return bomMaterials.filter((m) => !usedIds.has(m.id));
+  }, [bomMaterials, bomItems, newRecipes]);
 
   const handleAddRecipeRow = () => {
     if (availableMaterials.length === 0) { toast.error("所有可用原料已添加"); return; }
@@ -130,51 +73,17 @@ export default function SupplyBOM() {
 
   const removeNewRecipe = (index: number) => setNewRecipes(newRecipes.filter((_, i) => i !== index));
 
-  const deleteMutation = useMutation({
-    mutationFn: async (recipeId: string) => {
-      const { error } = await supabase.from("bom_recipes").delete().eq("id", recipeId);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["bom_recipes", selectedProductId] });
-      queryClient.invalidateQueries({ queryKey: ["bom_recipes_status"] });
-      toast.success("已删除原料");
-    },
-    onError: () => toast.error("删除失败"),
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: async ({ id, quantity }: { id: string; quantity: number }) => {
-      const { error } = await supabase.from("bom_recipes").update({ usage_quantity: quantity }).eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["bom_recipes", selectedProductId] });
-      toast.success("已更新消耗量");
-    },
-    onError: () => toast.error("更新失败"),
-  });
-
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      const validRecipes = newRecipes.filter((r) => r.materialId && r.quantity > 0);
-      if (validRecipes.length === 0) throw new Error("请选择原料并输入消耗量");
-      const inserts = validRecipes.map((r) => ({
-        product_id: selectedProductId!,
-        material_id: r.materialId,
-        usage_quantity: r.quantity,
-      }));
-      const { error } = await supabase.from("bom_recipes").insert(inserts);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["bom_recipes", selectedProductId] });
-      queryClient.invalidateQueries({ queryKey: ["bom_recipes_status"] });
-      setNewRecipes([]);
-      toast.success("配方已保存");
-    },
-    onError: (err: any) => toast.error(err.message || "保存失败"),
-  });
+  const handleSave = () => {
+    const validRecipes = newRecipes.filter((r) => r.materialId && r.quantity > 0);
+    if (validRecipes.length === 0) { toast.error("请选择原料并输入消耗量"); return; }
+    addItemsMutation.mutate(
+      validRecipes.map((r) => ({ materialId: r.materialId, usageQuantity: r.quantity })),
+      {
+        onSuccess: () => { setNewRecipes([]); toast.success("配方已保存"); },
+        onError: () => toast.error("保存失败"),
+      }
+    );
+  };
 
   return (
     <div className="h-full flex gap-4">
@@ -189,10 +98,10 @@ export default function SupplyBOM() {
         <CardContent className="p-0">
           <ScrollArea className="h-[calc(100vh-220px)]">
             <div className="px-2 pb-2 space-y-1">
-              {products.length === 0 ? (
+              {activeProducts.length === 0 ? (
                 <p className="text-sm text-muted-foreground px-3 py-4 text-center">暂无上架产品</p>
               ) : (
-                products.map((product) => (
+                activeProducts.map((product) => (
                   <button
                     key={product.id}
                     onClick={() => setSelectedProductId(product.id)}
@@ -225,10 +134,10 @@ export default function SupplyBOM() {
                 </>
               ) : "请选择产品"}
             </CardTitle>
-            {selectedProduct && recipes.length > 0 && (
+            {bom && bom.totalCostPerCup > 0 && (
               <div className="text-right">
                 <p className="text-xs text-muted-foreground">单杯物料成本</p>
-                <p className="text-lg font-mono font-bold text-primary">¥{cupCost.toFixed(2)}</p>
+                <p className="text-lg font-mono font-bold text-primary">¥{bom.totalCostPerCup.toFixed(2)}</p>
               </div>
             )}
           </div>
@@ -258,43 +167,57 @@ export default function SupplyBOM() {
 
               <ScrollArea className="h-[calc(100vh-480px)]">
                 <div className="space-y-2">
-                  {recipesLoading ? (
+                  {bomLoading ? (
                     <p className="text-sm text-muted-foreground text-center py-4">加载中...</p>
-                  ) : recipes.length === 0 && newRecipes.length === 0 ? (
+                  ) : bomItems.length === 0 && newRecipes.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-4">该产品尚未配置配方</p>
                   ) : (
                     <>
-                      {recipes.map((recipe) => {
-                        const material = getMaterial(recipe.material_id);
-                        return (
-                          <div key={recipe.id} className="grid grid-cols-[1fr_120px_80px_48px] gap-3 items-center px-3 py-2 bg-secondary/10 rounded-md border border-border hover:border-primary/30 transition-colors">
-                            <div>
-                              <span className="text-sm font-medium text-foreground">{material?.name || "未知原料"}</span>
-                              {material && (
-                                <span className="ml-2 text-xs text-muted-foreground">
-                                  {material.main_category}·{material.sub_category}
-                                </span>
-                              )}
-                            </div>
-                            <Input
-                              type="number"
-                              defaultValue={recipe.usage_quantity}
-                              onBlur={(e) => {
-                                const val = parseFloat(e.target.value) || 0;
-                                if (val !== recipe.usage_quantity) updateMutation.mutate({ id: recipe.id, quantity: val });
-                              }}
-                              className="h-8 bg-background border-border text-sm font-mono text-center"
-                            />
-                            <span className="text-sm text-primary font-mono text-center">{material?.unit_usage || "-"}</span>
-                            <Button variant="ghost" size="icon" onClick={() => deleteMutation.mutate(recipe.id)} disabled={deleteMutation.isPending} className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10">
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
+                      {bomItems.map((item) => (
+                        <div key={item.id} className="grid grid-cols-[1fr_120px_80px_48px] gap-3 items-center px-3 py-2 bg-secondary/10 rounded-md border border-border hover:border-primary/30 transition-colors">
+                          <div>
+                            <span className="text-sm font-medium text-foreground">{item.materialName}</span>
+                            <span className="ml-2 text-xs text-muted-foreground">
+                              {item.mainCategory}·{item.subCategory}
+                            </span>
                           </div>
-                        );
-                      })}
+                          <Input
+                            type="number"
+                            defaultValue={item.usageQuantity}
+                            onBlur={(e) => {
+                              const val = parseFloat(e.target.value) || 0;
+                              if (val !== item.usageQuantity) {
+                                updateItemMutation.mutate(
+                                  { itemId: item.id, usageQuantity: val },
+                                  {
+                                    onSuccess: () => toast.success("已更新消耗量"),
+                                    onError: () => toast.error("更新失败"),
+                                  }
+                                );
+                              }
+                            }}
+                            className="h-8 bg-background border-border text-sm font-mono text-center"
+                          />
+                          <span className="text-sm text-primary font-mono text-center">{item.unitUsage}</span>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() =>
+                              deleteItemMutation.mutate(item.id, {
+                                onSuccess: () => toast.success("已删除原料"),
+                                onError: () => toast.error("删除失败"),
+                              })
+                            }
+                            disabled={deleteItemMutation.isPending}
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      ))}
 
                       {newRecipes.map((nr, index) => {
-                        const selectedMaterial = getMaterial(nr.materialId);
+                        const selectedMaterial = materialMap.get(nr.materialId);
                         return (
                           <div key={`new-${index}`} className="grid grid-cols-[1fr_120px_80px_48px] gap-3 items-center px-3 py-2 bg-primary/5 rounded-md border border-primary/30">
                             <Select value={nr.materialId} onValueChange={(v) => updateNewRecipe(index, "materialId", v)}>
@@ -306,8 +229,8 @@ export default function SupplyBOM() {
                                   .filter((m) => m.id === nr.materialId || !newRecipes.some((r, i) => i !== index && r.materialId === m.id))
                                   .map((m) => (
                                     <SelectItem key={m.id} value={m.id}>
-                                      <span>{m.name}</span>
-                                      <span className="ml-2 text-xs text-muted-foreground">{m.main_category}·{m.sub_category}</span>
+                                      {m.name}
+                                      <span className="ml-2 text-xs text-muted-foreground">{m.mainCategory}·{m.subCategory}</span>
                                     </SelectItem>
                                   ))}
                                 {/* Keep already-selected visible */}
@@ -315,8 +238,8 @@ export default function SupplyBOM() {
                                   .filter((m) => m.id === nr.materialId && !availableMaterials.some((am) => am.id === m.id))
                                   .map((m) => (
                                     <SelectItem key={m.id} value={m.id}>
-                                      <span>{m.name}</span>
-                                      <span className="ml-2 text-xs text-muted-foreground">{m.main_category}·{m.sub_category}</span>
+                                      {m.name}
+                                      <span className="ml-2 text-xs text-muted-foreground">{m.mainCategory}·{m.subCategory}</span>
                                     </SelectItem>
                                   ))}
                               </SelectContent>
@@ -328,8 +251,13 @@ export default function SupplyBOM() {
                               placeholder="0"
                               className="h-8 bg-background border-border text-sm font-mono text-center"
                             />
-                            <span className="text-sm text-primary font-mono text-center">{selectedMaterial?.unit_usage || "-"}</span>
-                            <Button variant="ghost" size="icon" onClick={() => removeNewRecipe(index)} className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10">
+                            <span className="text-sm text-primary font-mono text-center">{selectedMaterial?.unitUsage || "-"}</span>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => removeNewRecipe(index)}
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                            >
                               <Trash2 className="w-4 h-4" />
                             </Button>
                           </div>
@@ -341,12 +269,22 @@ export default function SupplyBOM() {
               </ScrollArea>
 
               <div className="flex gap-3 pt-4 border-t border-border">
-                <Button variant="outline" onClick={handleAddRecipeRow} disabled={availableMaterials.length === 0} className="border-border hover:border-primary hover:bg-primary/10">
+                <Button
+                  variant="outline"
+                  onClick={handleAddRecipeRow}
+                  disabled={availableMaterials.length === 0}
+                  className="border-border hover:border-primary hover:bg-primary/10"
+                >
                   <Plus className="w-4 h-4 mr-2" />添加原料
                 </Button>
                 {newRecipes.length > 0 && (
-                  <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} className="bg-primary hover:bg-primary/90">
-                    <Save className="w-4 h-4 mr-2" />{saveMutation.isPending ? "保存中..." : "保存配方"}
+                  <Button
+                    onClick={handleSave}
+                    disabled={addItemsMutation.isPending}
+                    className="bg-primary hover:bg-primary/90"
+                  >
+                    <Save className="w-4 h-4 mr-2" />
+                    {addItemsMutation.isPending ? "保存中..." : "保存配方"}
                   </Button>
                 )}
               </div>

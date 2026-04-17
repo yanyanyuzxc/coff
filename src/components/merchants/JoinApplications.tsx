@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Loader2, Send, Eye, RefreshCw, Store } from "lucide-react";
-import { useState } from "react";
 import {
   useJoinApplications,
   useSendInvite,

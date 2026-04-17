@@ -1,39 +1,45 @@
 import { useState, useRef } from "react";
 import { Building2, CheckCircle, Clock, Wallet, FileText, Download, Filter, CalendarDays } from "lucide-react";
+import { format } from "date-fns";
+import { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
-import { useSettlements } from "@/hooks/use-finance";
+import { useSettlements, useConfirmSettlement } from "@/hooks/use-finance";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { toast } from "sonner";
 import { BulkExportDialog } from "./BulkExportDialog";
-import { supabase } from "@/integrations/supabase/client";
 
 const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
   pending: { label: "待结算", color: "text-orange-400", bg: "bg-orange-400/10" },
   completed: { label: "已结算", color: "text-success", bg: "bg-success/10" },
 };
 
-export function SettlementStream() {
-  const getLastWeekDates = () => {
-    const today = new Date();
-    const dayOfWeek = today.getDay();
-    const endDate = new Date(today);
-    endDate.setDate(today.getDate() - dayOfWeek);
-    const startDate = new Date(endDate);
-    startDate.setDate(endDate.getDate() - 6);
-    
-    return {
-      start: startDate.toISOString().split("T")[0],
-      end: endDate.toISOString().split("T")[0],
-    };
-  };
+function getLastWeekDates() {
+  const today = new Date();
+  const dayOfWeek = today.getDay();
+  const endDate = new Date(today);
+  endDate.setDate(today.getDate() - dayOfWeek);
+  const startDate = new Date(endDate);
+  startDate.setDate(endDate.getDate() - 6);
+  return { start: startDate, end: endDate };
+}
 
+export function SettlementStream() {
   const lastWeek = getLastWeekDates();
-  const [periodStart] = useState(lastWeek.start);
-  const [periodEnd] = useState(lastWeek.end);
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: lastWeek.start,
+    to: lastWeek.end,
+  });
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState("all");
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
-  const { settlements, summary, loading, refetch } = useSettlements(periodStart, periodEnd, statusFilter);
+  const periodStart = dateRange?.from ? format(dateRange.from, "yyyy-MM-dd") : "";
+  const periodEnd = dateRange?.to ? format(dateRange.to, "yyyy-MM-dd") : "";
+
+  const { settlements, summary, loading } = useSettlements(periodStart, periodEnd, statusFilter);
+  const confirmSettlement = useConfirmSettlement();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const formatCurrency = (value: number) => {
@@ -50,14 +56,8 @@ export function SettlementStream() {
   const handleConfirmSettlement = async (id: string) => {
     setConfirmingId(id);
     try {
-      const { error } = await supabase
-        .from("settlements")
-        .update({ status: "completed" as any, confirmed_at: new Date().toISOString() })
-        .eq("id", id);
-
-      if (error) throw error;
+      await confirmSettlement.mutateAsync(id);
       toast.success("结算已确认");
-      refetch();
     } catch (err) {
       console.error(err);
       toast.error("确认结算失败");
@@ -76,13 +76,33 @@ export function SettlementStream() {
             <span className="text-sm font-medium">门店结算</span>
           </div>
           
-          {/* 周期显示 */}
-          <div className="flex items-center gap-1.5 px-2 py-1 bg-[#121212] rounded border border-[#333] text-xs">
-            <CalendarDays className="w-3 h-3 text-muted-foreground" />
-            <span className="font-mono text-muted-foreground">{periodStart}</span>
-            <span className="text-muted-foreground">~</span>
-            <span className="font-mono text-muted-foreground">{periodEnd}</span>
-          </div>
+          {/* 周期选择 */}
+          <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+            <PopoverTrigger asChild>
+              <button className="flex items-center gap-1.5 px-2 py-1 bg-[#121212] rounded border border-[#333] text-xs hover:border-primary/50 transition-colors cursor-pointer">
+                <CalendarDays className="w-3 h-3 text-muted-foreground" />
+                <span className="font-mono text-muted-foreground">{periodStart || "--"}</span>
+                <span className="text-muted-foreground">~</span>
+                <span className="font-mono text-muted-foreground">{periodEnd || "--"}</span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              className="w-auto p-0 bg-[#1a1a1a] border border-[#333]"
+              align="start"
+            >
+              <Calendar
+                mode="range"
+                selected={dateRange}
+                onSelect={(range) => {
+                  setDateRange(range);
+                  if (range?.from && range?.to) setCalendarOpen(false);
+                }}
+                numberOfMonths={2}
+                disabled={{ after: new Date() }}
+                classNames={{ day_today: "text-foreground font-normal" }}
+              />
+            </PopoverContent>
+          </Popover>
         </div>
 
         <div className="flex items-center gap-2">
@@ -181,24 +201,24 @@ export function SettlementStream() {
                   index === 0 && "bg-primary/5"
                 )}
               >
-                <span className="truncate text-foreground">{settlement.store_name}</span>
+                <span className="truncate text-foreground">{settlement.storeName}</span>
                 <span className="text-right font-mono tabular-nums text-muted-foreground">
-                  {settlement.order_count}
+                  {settlement.orderCount}
                 </span>
                 <span className="text-right font-mono tabular-nums text-success">
-                  {formatCurrency(settlement.order_total)}
+                  {formatCurrency(settlement.orderTotal)}
                 </span>
                 <span className="text-right font-mono tabular-nums text-muted-foreground">
-                  {settlement.coupon_count}张
+                  {settlement.couponCount}张
                 </span>
                 <span className="text-right font-mono tabular-nums text-orange-400">
-                  -{formatCurrency(settlement.coupon_cost)}
+                  -{formatCurrency(settlement.couponCost)}
                 </span>
                 <span className="text-right font-mono tabular-nums text-blue-400">
-                  -{formatCurrency(settlement.platform_fee)}
+                  -{formatCurrency(settlement.platformFee)}
                 </span>
                 <span className="text-right font-mono tabular-nums font-bold text-primary">
-                  {formatCurrency(settlement.settlement_amount)}
+                  {formatCurrency(settlement.settlementAmount)}
                 </span>
                 <div className="flex justify-center items-center gap-1">
                   {settlement.status === "pending" ? (

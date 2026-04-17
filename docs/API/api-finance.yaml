@@ -1,0 +1,933 @@
+openapi: 3.0.3
+
+info:
+  title: Kakago 平台 API - 财务模块
+  description: |
+    财务模块提供平台整体经营状况、资金流向分析以及各门店结算管理。
+    包含「财务总览」（KPI指标、资金流向、经营趋势、账户沉淀、应付款项）
+    和「门店结算」（结算列表查询、确认结算、对账导出）两大功能区。
+
+    **[待确认]** 标记的接口表示该部分业务逻辑在原型中尚未完整定义，接口结构已按预期设计，供后端参考实现。
+  version: 1.0.0
+
+servers:
+  - url: https://api.kakago.com/v1
+    description: 生产环境
+  - url: https://api-staging.kakago.com/v1
+    description: 测试环境
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: 财务总览
+    description: 平台财务KPI、资金流向、经营趋势、账户沉淀与应付款项（均为只读）
+  - name: 门店结算
+    description: 结算单列表查询、确认结算、导出对账数据
+
+paths:
+
+  /finance/summary:
+    get:
+      tags: [财务总览]
+      summary: 获取财务 KPI 汇总
+      description: |
+        返回平台级财务核心指标，用于财务总览顶部 KPI 卡片展示。
+        除 today_revenue 外，所有指标统计范围均为**当前自然月**（月初至请求时刻）。
+
+        各指标说明：
+        - **total_revenue**：本月已完成订单金额之和（元）
+        - **today_revenue**：今日（00:00 至请求时刻）已完成订单金额之和（元）
+        - **material_cost**：本月物料成本合计（元）
+        - **gross_margin**：毛利率 = (total_revenue - material_cost) / total_revenue，取值 0～1
+        - **pending_settlement**：当前所有「待结算」状态结算单的应结金额之和（元）
+        - **coupon_cost**：平台承担的优惠券成本合计（= 本月券抵扣总额 × 50%，元）
+        - **material_cost_rate / pending_settlement_rate / coupon_cost_rate**：
+          三项成本各自占（material_cost + pending_settlement + coupon_cost）合计的比率，
+          百分比，三者之和 = 100%
+
+        **[已确认 2026-03-30]** 统计口径：全部月度指标统计范围为当前自然月；
+        coupon_cost 为平台承担的 50%；三项成本占比分母为三项合计，由后端计算后一次返回。
+      x-status: confirmed
+      operationId: getFinanceSummary
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/FinanceSummary'
+              example:
+                code: 0
+                message: success
+                data:
+                  total_revenue: 1285600.00
+                  today_revenue: 12560.00
+                  material_cost: 382000.00
+                  material_cost_rate: 83.2
+                  gross_margin: 0.703
+                  pending_settlement: 64000.00
+                  pending_settlement_rate: 13.9
+                  coupon_cost: 8200.00
+                  coupon_cost_rate: 2.9
+
+  /finance/cashflow:
+    get:
+      tags: [财务总览]
+      summary: 获取本月资金流向明细
+      description: |
+        返回本月累计各进项与出项的资金流动明细，以及底部总毛利汇总。
+        固定统计范围为当前自然月月初至请求时刻。
+
+        进项（income）：订单应收
+        出项（expense）：物料成本、门店分成、运费、API调用费、投券成本
+
+        各出项数据均由后端分别聚合计算后返回，前端无需关心各项来源。
+      x-status: confirmed
+      operationId: getFinanceCashflow
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/CashflowResult'
+              example:
+                code: 0
+                message: success
+                data:
+                  items:
+                    - item_name: "订单应收"
+                      amount: 1285600.00
+                      type: "income"
+                      percentage: 100.0
+                    - item_name: "物料成本"
+                      amount: -382000.00
+                      type: "expense"
+                      percentage: 29.7
+                    - item_name: "门店分成"
+                      amount: -64000.00
+                      type: "expense"
+                      percentage: 5.0
+                    - item_name: "运费"
+                      amount: -38568.00
+                      type: "expense"
+                      percentage: 3.0
+                    - item_name: "API调用费"
+                      amount: -12856.00
+                      type: "expense"
+                      percentage: 1.0
+                    - item_name: "投券成本"
+                      amount: -8200.00
+                      type: "expense"
+                      percentage: 0.6
+                  gross_profit: 779976.00
+                  gross_margin: 0.607
+
+  /finance/operation-trend:
+    get:
+      tags: [财务总览]
+      summary: 获取经营趋势数据
+      description: |
+        返回按指定时间粒度聚合的营业额与各项成本趋势数据，用于折线+堆叠柱状图展示。
+        图表判断规则：堆叠柱（各项成本合计）低于折线（营业额）时表示盈利。
+
+        各时间粒度返回点数：
+        - day：近7天，每天一个数据点
+        - week：近8周，每周一个数据点
+        - month：近6个月，每月一个数据点
+
+        每个数据点包含营业额及四项成本（运费、物料成本、投券、门店分成）
+        的金额与各自占营业额的比率。
+      x-status: confirmed
+      operationId: getOperationTrend
+      parameters:
+        - name: granularity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [day, week, month]
+            default: day
+          description: |
+            时间粒度：
+            - day：日视图，近7天
+            - week：周视图，近8周
+            - month：月视图，近6个月
+      responses:
+        '200':
+          description: 成功，按时间升序返回数据点列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [granularity, items]
+                        properties:
+                          granularity:
+                            type: string
+                            enum: [day, week, month]
+                            description: 实际使用的时间粒度
+                          items:
+                            type: array
+                            description: 趋势数据点列表，按时间升序排列
+                            items:
+                              $ref: '#/components/schemas/OperationTrendPoint'
+              example:
+                code: 0
+                message: success
+                data:
+                  granularity: "day"
+                  items:
+                    - date: "3.24"
+                      revenue: 58200.00
+                      freight: 1455.00
+                      freight_rate: 2.5
+                      material_cost: 9312.00
+                      material_rate: 16.0
+                      coupon_cost: 873.00
+                      coupon_rate: 1.5
+                      store_share: 26190.00
+                      store_share_rate: 45.0
+                      total_cost: 37830.00
+                    - date: "3.25"
+                      revenue: 62100.00
+                      freight: 1863.00
+                      freight_rate: 3.0
+                      material_cost: 11178.00
+                      material_rate: 18.0
+                      coupon_cost: 1242.00
+                      coupon_rate: 2.0
+                      store_share: 31050.00
+                      store_share_rate: 50.0
+                      total_cost: 45333.00
+
+  /finance/fund-pool:
+    get:
+      tags: [财务总览]
+      summary: 获取账户沉淀数据
+      description: |
+        返回平台账户当前尚未分配的沉淀资金金额及其占总营收的比率，
+        用于财务总览底部「账户沉淀」面板展示。
+
+        **[已确认 2026-03-30]** 沉淀资金计算公式：
+        沉淀资金 = 总营收 - 物料成本 - 门店分成 - 运费 - API调用费 - 投券成本
+        即总营收扣除全部出项后的余量，由后端基于真实出入账记录聚合计算后返回。
+      x-status: confirmed
+      operationId: getFinanceFundPool
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/FundPool'
+              example:
+                code: 0
+                message: success
+                data:
+                  fund_pool_amount: 192840.00
+                  fund_pool_rate: 0.15
+
+  /finance/payables:
+    get:
+      tags: [财务总览]
+      summary: 获取应付款项汇总
+      description: |
+        返回各类待支付费用的金额及占比，用于财务总览底部「应付款项」面板展示。
+
+        固定返回5个费用类别：物料、门店分成、运费、API调用费、投券费。
+        顶部展示各类应付款项总计。
+
+        **[已确认 2026-03-30]** 各费用类别统计口径：本月已发生但尚未结算的待付金额，
+        由后端基于当前自然月各业务模块实际发生记录聚合计算后返回。
+      x-status: confirmed
+      operationId: getFinancePayables
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/PayablesResult'
+              example:
+                code: 0
+                message: success
+                data:
+                  total_payable: 504624.00
+                  items:
+                    - category: "物料"
+                      amount: 382000.00
+                      percentage: 75.7
+                    - category: "门店分成"
+                      amount: 64000.00
+                      percentage: 12.7
+                    - category: "运费"
+                      amount: 38568.00
+                      percentage: 7.6
+                    - category: "API调用费"
+                      amount: 12856.00
+                      percentage: 2.5
+                    - category: "投券费"
+                      amount: 8200.00
+                      percentage: 1.5
+
+  /finance/settlements:
+    get:
+      tags: [门店结算]
+      summary: 获取结算单列表
+      description: |
+        返回指定结算周期内的结算单列表，附带筛选结果的汇总统计数据。
+        默认展示上一自然周（上周一至上周日）数据。
+
+        响应 data 中额外包含 summary 字段（汇总行），统计当前筛选结果下的
+        门店总数、订单总额、券成本合计、平台费合计、应结总额。
+
+        **[已确认 2026-03-30]** 结算单列表直接内嵌 store_name 返回（方案A）。
+      x-status: confirmed
+      operationId: listSettlements
+      parameters:
+        - name: period_start
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: 结算周期开始日期（yyyy-MM-dd），默认上一自然周周一
+        - name: period_end
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: 结算周期结束日期（yyyy-MM-dd），默认上一自然周周日
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [all, pending, completed]
+            default: all
+          description: |
+            结算状态筛选：
+            - all：全部
+            - pending：待结算
+            - completed：已结算
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          description: 页码，从 1 开始
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+          description: 每页条数，默认 20
+      responses:
+        '200':
+          description: 成功，返回结算单列表及当前筛选条件下的汇总统计
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [summary, total, page, pageSize, items]
+                        properties:
+                          summary:
+                            $ref: '#/components/schemas/SettlementSummary'
+                          total:
+                            type: integer
+                            description: 符合筛选条件的结算单总数
+                          page:
+                            type: integer
+                            description: 当前页码（从 1 开始）
+                          pageSize:
+                            type: integer
+                            description: 每页条数
+                          items:
+                            type: array
+                            description: 当前页结算单列表
+                            items:
+                              $ref: '#/components/schemas/Settlement'
+              example:
+                code: 0
+                message: success
+                data:
+                  summary:
+                    total_stores: 5
+                    total_orders: 623
+                    order_total: 42600.00
+                    coupon_cost: 1350.00
+                    platform_fee: 2130.00
+                    settlement_amount: 39120.00
+                  total: 5
+                  page: 1
+                  pageSize: 20
+                  items:
+                    - id: "settle-001"
+                      store_id: "store-001"
+                      store_name: "望京店"
+                      period_start: "2026-03-23"
+                      period_end: "2026-03-29"
+                      order_count: 142
+                      order_total: 9800.00
+                      coupon_count: 12
+                      coupon_cost: 270.00
+                      platform_fee: 490.00
+                      settlement_amount: 9040.00
+                      status: "pending"
+                      confirmed_at: null
+                    - id: "settle-002"
+                      store_id: "store-002"
+                      store_name: "朝阳店"
+                      period_start: "2026-03-23"
+                      period_end: "2026-03-29"
+                      order_count: 108
+                      order_total: 7600.00
+                      coupon_count: 8
+                      coupon_cost: 180.00
+                      platform_fee: 380.00
+                      settlement_amount: 7040.00
+                      status: "completed"
+                      confirmed_at: "2026-03-30T09:15:00Z"
+
+  /finance/settlements/export:
+    get:
+      tags: [门店结算]
+      summary: 导出结算列表
+      description: |
+        按筛选条件将门店结算数据导出为 Excel 文件（.xlsx）。
+        筛选参数与 GET /finance/settlements 保持一致，不含分页参数。
+
+        **[已确认 2026-03-30]**
+
+        **文件名格式：** `结算明细_YYYYMMDD.xlsx`（YYYYMMDD 为导出当日日期）
+
+        **导出文件列定义（每行一条结算单，按门店排列）：**
+
+        | 列名 | 说明 |
+        |------|------|
+        | 门店名称 | 结算单对应门店名称 |
+        | 结算周期开始 | 结算周期开始日期（yyyy-MM-dd） |
+        | 结算周期结束 | 结算周期结束日期（yyyy-MM-dd） |
+        | 订单数 | 该周期内订单数量 |
+        | 订单总额 | 该周期内订单金额合计（元） |
+        | 券核销数量 | 该周期内核销优惠券张数 |
+        | 券成本 | 门店承担50%的券抵扣金额（元） |
+        | 平台费(5%) | 订单总额 × 5%（元） |
+        | 应结金额 | 订单总额 - 券成本 - 平台费（元） |
+        | 结算状态 | 待结算 / 已结算 |
+
+        **文件末尾附一行合计行：**
+        门店数、订单总额合计、券成本合计、平台费合计、应结金额合计。
+
+        **默认值：** period_start / period_end 不传时，默认导出上一自然周（上周一至上周日）数据。
+      x-status: confirmed
+      operationId: exportSettlements
+      parameters:
+        - name: period_start
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: 结算周期开始日期（yyyy-MM-dd），默认上一自然周周一
+        - name: period_end
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: 结算周期结束日期（yyyy-MM-dd），默认上一自然周周日
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [all, pending, completed]
+            default: all
+          description: |
+            结算状态筛选：
+            - all：全部（默认）
+            - pending：仅导出待结算
+            - completed：仅导出已结算
+      responses:
+        '200':
+          description: 返回结算数据文件（Excel 格式）
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              description: 如 attachment; filename="结算明细_20260330.xlsx"
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+                description: 结算数据 .xlsx 文件，每行一条结算单，末行为合计行
+        '422':
+          description: 参数校验失败（如日期范围不合法）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 42201
+                message: period_start 不能晚于 period_end
+
+  /finance/settlements/{settlementId}/confirm:
+    post:
+      tags: [门店结算]
+      summary: 确认结算
+      description: |
+        将指定「待结算」状态的结算单标记为「已结算」，同时由系统写入确认时间。
+
+        约束：
+        - 仅 pending（待结算）状态的结算单可执行此操作
+        - 确认后状态变为 completed（已结算），操作不可撤销
+        - 每次仅操作单条结算单
+
+        状态流转：pending（待结算）→ confirmed → completed（已结算）
+      x-status: confirmed
+      operationId: confirmSettlement
+      parameters:
+        - $ref: '#/components/parameters/SettlementId'
+      responses:
+        '200':
+          description: 确认成功，返回更新后的结算单完整数据
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Settlement'
+              example:
+                code: 0
+                message: success
+                data:
+                  id: "settle-001"
+                  store_id: "store-001"
+                  store_name: "望京店"
+                  period_start: "2026-03-23"
+                  period_end: "2026-03-29"
+                  order_count: 142
+                  order_total: 9800.00
+                  coupon_count: 12
+                  coupon_cost: 270.00
+                  platform_fee: 490.00
+                  settlement_amount: 9040.00
+                  status: "completed"
+                  confirmed_at: "2026-03-30T10:30:00Z"
+        '404':
+          description: 结算单不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 40401
+                message: 结算单不存在
+        '409':
+          description: 结算单状态不符，已处于已结算状态，不可重复确认
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 40901
+                message: 该结算单已完成结算，不可重复确认
+
+
+components:
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 使用登录接口返回的 access_token，格式为 Bearer <token>
+
+  parameters:
+    SettlementId:
+      name: settlementId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: 结算单 ID
+
+  schemas:
+
+    # ── 通用响应结构 ──────────────────────────────────────────
+
+    Response:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          type: integer
+          description: 业务状态码，0 表示成功
+          example: 0
+        message:
+          type: string
+          example: success
+        data:
+          description: 业务数据，类型因接口而异
+
+    PagedResponse:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          type: integer
+          example: 0
+        message:
+          type: string
+          example: success
+        data:
+          type: object
+          required: [total, page, pageSize, items]
+          properties:
+            total:
+              type: integer
+              description: 符合条件的总记录数
+            page:
+              type: integer
+              description: 当前页码（从 1 开始）
+            pageSize:
+              type: integer
+              description: 每页条数
+            items:
+              type: array
+              description: 当前页数据列表
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: integer
+          description: 错误码
+        message:
+          type: string
+          description: 错误描述
+
+    # ── 业务实体 Schema ───────────────────────────────────────
+
+    FinanceSummary:
+      x-status: confirmed
+      type: object
+      description: 平台财务 KPI 汇总数据，用于总览顶部指标卡片。统计范围均为当前自然月，today_revenue 除外。
+      properties:
+        total_revenue:
+          type: number
+          format: decimal
+          description: 本月已完成订单金额之和（元）
+        today_revenue:
+          type: number
+          format: decimal
+          description: 今日营收（当日00:00至请求时刻的已完成订单金额之和，元）
+        material_cost:
+          type: number
+          format: decimal
+          description: 本月物料成本合计（当前自然月月初至请求时刻，元）
+        material_cost_rate:
+          type: number
+          description: 物料成本占三项成本合计的比率，百分比（如 83.2 表示 83.2%）；分母 = material_cost + pending_settlement + coupon_cost
+        gross_margin:
+          type: number
+          description: |
+            毛利率 = (total_revenue - material_cost) / total_revenue，
+            取值范围 0～1（如 0.703 表示 70.3%）
+        pending_settlement:
+          type: number
+          format: decimal
+          description: 当前所有「待结算」状态结算单的应结金额之和（元）
+        pending_settlement_rate:
+          type: number
+          description: 待结算金额占三项成本合计的比率，百分比；分母 = material_cost + pending_settlement + coupon_cost
+        coupon_cost:
+          type: number
+          format: decimal
+          description: 平台承担的优惠券成本合计（= 本月券抵扣总额 × 50%，元）
+        coupon_cost_rate:
+          type: number
+          description: 券成本占三项成本合计的比率，百分比；分母 = material_cost + pending_settlement + coupon_cost；三项 rate 之和 = 100%
+
+    CashFlowItem:
+      x-status: confirmed
+      type: object
+      description: 资金流向中的单条进出项
+      required: [item_name, amount, type, percentage]
+      properties:
+        item_name:
+          type: string
+          description: |
+            流向项名称，固定为以下之一：
+            订单应收、物料成本、门店分成、运费、API调用费、投券成本
+        amount:
+          type: number
+          format: decimal
+          description: 该项金额（元）；进项为正值，出项为负值
+        type:
+          type: string
+          enum: [income, expense]
+          description: 类型：income=进项，expense=出项
+        percentage:
+          type: number
+          description: 该项占总营收的比率，百分比（如 29.7 表示 29.7%）；出项取绝对值计算
+
+    CashflowResult:
+      x-status: confirmed
+      type: object
+      description: 本月累计资金流向汇总结果
+      required: [items, gross_profit, gross_margin]
+      properties:
+        items:
+          type: array
+          description: 各进出项明细列表，固定顺序：订单应收、物料成本、门店分成、运费、API调用费、投券成本
+          items:
+            $ref: '#/components/schemas/CashFlowItem'
+        gross_profit:
+          type: number
+          format: decimal
+          description: 总毛利 = 订单应收 - 所有出项合计（元）
+        gross_margin:
+          type: number
+          description: 毛利率 = 总毛利 / 订单应收，取值范围 0～1
+
+    OperationTrendPoint:
+      x-status: confirmed
+      type: object
+      description: 经营趋势图表中单个时间点的数据
+      required:
+        - date
+        - revenue
+        - freight
+        - freight_rate
+        - material_cost
+        - material_rate
+        - coupon_cost
+        - coupon_rate
+        - store_share
+        - store_share_rate
+        - total_cost
+      properties:
+        date:
+          type: string
+          description: |
+            时间标签：
+            - 日视图：M.D 格式，如 "3.24"
+            - 周视图：第N周，如 "W2"
+            - 月视图：M月，如 "3月"
+        revenue:
+          type: number
+          format: decimal
+          description: 该时间段营业额（元）
+        freight:
+          type: number
+          format: decimal
+          description: 该时间段运费（元）
+        freight_rate:
+          type: number
+          description: 运费占营业额比率，百分比（如 2.5 表示 2.5%）
+        material_cost:
+          type: number
+          format: decimal
+          description: 该时间段物料成本（元）
+        material_rate:
+          type: number
+          description: 物料成本占营业额比率，百分比
+        coupon_cost:
+          type: number
+          format: decimal
+          description: 该时间段投券成本（元）
+        coupon_rate:
+          type: number
+          description: 投券成本占营业额比率，百分比
+        store_share:
+          type: number
+          format: decimal
+          description: 该时间段门店分成（元）
+        store_share_rate:
+          type: number
+          description: 门店分成占营业额比率，百分比
+        total_cost:
+          type: number
+          format: decimal
+          description: 该时间段总成本合计 = 运费 + 物料成本 + 投券成本 + 门店分成（元）
+
+    FundPool:
+      x-status: confirmed
+      type: object
+      description: 平台账户沉淀资金数据
+      properties:
+        fund_pool_amount:
+          type: number
+          format: decimal
+          description: 当前沉淀资金金额（元）= 总营收 - 物料成本 - 门店分成 - 运费 - API调用费 - 投券成本
+        fund_pool_rate:
+          type: number
+          description: 沉淀资金占总营收的比率，取值范围 0～1（如 0.15 表示 15%）
+
+    PayableItem:
+      x-status: confirmed
+      type: object
+      description: 应付款项中的单条费用类别
+      required: [category, amount, percentage]
+      properties:
+        category:
+          type: string
+          description: 费用类别，固定为以下之一：物料、门店分成、运费、API调用费、投券费
+        amount:
+          type: number
+          format: decimal
+          description: 该类别本月已发生但尚未结算的待付金额（元）
+        percentage:
+          type: number
+          description: 占总应付款项的比率，百分比（如 75.7 表示 75.7%）
+
+    PayablesResult:
+      x-status: confirmed
+      type: object
+      description: 应付款项汇总结果
+      required: [total_payable, items]
+      properties:
+        total_payable:
+          type: number
+          format: decimal
+          description: 所有类别本月已发生但尚未结算的待付款项总计（元）
+        items:
+          type: array
+          description: 各费用类别明细列表，固定5项，顺序为：物料、门店分成、运费、API调用费、投券费
+          items:
+            $ref: '#/components/schemas/PayableItem'
+
+    Settlement:
+      x-status: confirmed
+      type: object
+      description: 单条门店结算单
+      required: [id, store_id, period_start, period_end, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: 结算单唯一标识
+        store_id:
+          type: string
+          format: uuid
+          description: 关联门店 ID
+        store_name:
+          type: string
+          nullable: true
+          description: 门店名称，直接内嵌返回（已确认方案A）；来源于商家中心门店实体
+        period_start:
+          type: string
+          format: date
+          description: 结算周期开始日期（yyyy-MM-dd）
+        period_end:
+          type: string
+          format: date
+          description: 结算周期结束日期（yyyy-MM-dd）
+        order_count:
+          type: integer
+          description: 该周期内订单数量
+        order_total:
+          type: number
+          format: decimal
+          description: 该周期内订单总额（元）
+        coupon_count:
+          type: integer
+          description: 该周期内核销优惠券数量（张）
+        coupon_cost:
+          type: number
+          format: decimal
+          description: 该周期内券成本，门店承担50%部分（元）
+        platform_fee:
+          type: number
+          format: decimal
+          description: 平台服务费 = 订单总额 × 5%（元）
+        settlement_amount:
+          type: number
+          format: decimal
+          description: 应结金额 = 订单总额 - 券成本(门店50%) - 平台服务费(5%)（元）
+        status:
+          type: string
+          enum: [pending, completed]
+          description: |
+            结算状态：
+            - pending：待结算，已生成结算单，尚未人工确认
+            - completed：已结算，已确认完成，状态不可逆
+        confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+          description: 结算确认时间，由系统在确认操作时写入；pending 状态时为 null
+
+    SettlementSummary:
+      x-status: confirmed
+      type: object
+      description: 门店结算列表筛选结果的聚合统计，显示在列表顶部汇总行
+      properties:
+        total_stores:
+          type: integer
+          description: 筛选结果中的门店数量（条）
+        total_orders:
+          type: integer
+          description: 筛选结果中所有门店的订单总数
+        order_total:
+          type: number
+          format: decimal
+          description: 筛选结果中的订单总额合计（元）
+        coupon_cost:
+          type: number
+          format: decimal
+          description: 筛选结果中的券成本合计（元）
+        platform_fee:
+          type: number
+          format: decimal
+          description: 筛选结果中的平台费合计（元）
+        settlement_amount:
+          type: number
+          format: decimal
+          description: 筛选结果中的应结总额合计（元）

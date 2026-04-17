@@ -24,7 +24,18 @@ function processQueue(token: string) {
 
 // 响应拦截：解包 ApiResponse<T>，401 时自动刷新 token
 request.interceptors.response.use(
-  (response) => response.data.data,
+  (response) => {
+    const payload = response.data
+    // Blob 响应（文件下载），直接返回，不走 ApiResponse 解包
+    if (payload instanceof Blob) {
+      return payload
+    }
+    // 后端用 HTTP 200 + body.code >= 400 表示业务错误时，主动抛出
+    if (typeof payload?.code === 'number' && payload.code >= 400) {
+      return Promise.reject(new Error(payload.message ?? '请求失败'))
+    }
+    return payload?.data
+  },
   async (error) => {
     const originalRequest: AxiosRequestConfig & { _retry?: boolean } = error.config
 

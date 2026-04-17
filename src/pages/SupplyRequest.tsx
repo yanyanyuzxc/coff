@@ -1,25 +1,12 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ShoppingCart, Minus, Plus, Send, Package } from "lucide-react";
 import { toast } from "sonner";
-
-type Material = {
-  id: string;
-  name: string;
-  category: "bean" | "milk" | "packaging" | "syrup" | "other";
-  unit_purchase: string;
-  unit_usage: string;
-  conversion_rate: number;
-};
-
-type Store = {
-  id: string;
-  name: string;
-};
+import { useStores } from "@/hooks/use-stores";
+import { useMaterials } from "@/hooks/use-supply-sku";
+import { useCreateMerchantRequest } from "@/hooks/use-supply-request";
 
 type CartItem = {
   materialId: string;
@@ -39,36 +26,15 @@ const categoryOrder = ["bean", "milk", "packaging", "syrup", "other"];
 export default function SupplyRequest() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedStoreId, setSelectedStoreId] = useState<string>("");
-  const queryClient = useQueryClient();
 
-  // Fetch stores
-  const { data: stores = [] } = useQuery({
-    queryKey: ["stores_for_request"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("stores")
-        .select("id, name")
-        .eq("status", "active")
-        .order("name");
-      if (error) throw error;
-      return data as Store[];
-    },
-  });
+  const { activeStores } = useStores();
+  const { data: allMaterials = [] } = useMaterials();
+  const createRequestMutation = useCreateMerchantRequest();
 
-  // Fetch core materials (bean, milk, packaging)
-  const { data: materials = [] } = useQuery({
-    queryKey: ["sku_materials_core"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("sku_materials")
-        .select("*")
-        .in("category", ["bean", "milk", "packaging"])
-        .order("category")
-        .order("name");
-      if (error) throw error;
-      return data as Material[];
-    },
-  });
+  // Core materials only (bean, milk, packaging)
+  const materials = allMaterials.filter((m) =>
+    ["bean", "milk", "packaging"].includes(m.category)
+  );
 
   // Group materials by category
   const groupedMaterials = categoryOrder
@@ -80,16 +46,15 @@ export default function SupplyRequest() {
     .filter((g) => g.items.length > 0);
 
   // Cart helpers
-  const getQuantity = (materialId: string) => cart.find((c) => c.materialId === materialId)?.quantity || 0;
+  const getQuantity = (materialId: string) =>
+    cart.find((c) => c.materialId === materialId)?.quantity || 0;
 
   const updateQuantity = (materialId: string, delta: number) => {
     setCart((prev) => {
       const existing = prev.find((c) => c.materialId === materialId);
       if (existing) {
         const newQty = Math.max(0, existing.quantity + delta);
-        if (newQty === 0) {
-          return prev.filter((c) => c.materialId !== materialId);
-        }
+        if (newQty === 0) return prev.filter((c) => c.materialId !== materialId);
         return prev.map((c) => (c.materialId === materialId ? { ...c, quantity: newQty } : c));
       } else if (delta > 0) {
         return [...prev, { materialId, quantity: delta }];
@@ -100,45 +65,25 @@ export default function SupplyRequest() {
 
   const totalItems = cart.reduce((sum, c) => sum + c.quantity, 0);
 
-  // Submit mutation
-  const submitMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedStoreId) throw new Error("请选择门店");
-      if (cart.length === 0) throw new Error("请先添加物料");
+  const handleSubmit = () => {
+    if (!selectedStoreId) { toast.error("请选择门店"); return; }
+    if (cart.length === 0) { toast.error("请先添加物料"); return; }
 
-      // Create a new restock batch
-      const { data: batch, error: batchError } = await supabase
-        .from("restock_batches")
-        .insert({
-          store_id: selectedStoreId,
-          status: "pending",
-          notes: "商户主动追加",
-        })
-        .select("id")
-        .single();
-
-      if (batchError) throw batchError;
-
-      // Insert restock items
-      const items = cart.map((c) => ({
-        batch_id: batch.id,
-        material_id: c.materialId,
-        quantity: c.quantity,
-        source_type: "merchant_add" as const,
-      }));
-
-      const { error: itemsError } = await supabase.from("restock_items").insert(items);
-      if (itemsError) throw itemsError;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["restock_batches"] });
-      toast.success("追加申请已提交，等待总部合并发货");
-      setCart([]);
-    },
-    onError: (err: any) => {
-      toast.error(err.message || "提交失败");
-    },
-  });
+    createRequestMutation.mutate(
+      {
+        storeId: selectedStoreId,
+        reason: "商户主动追加",
+        items: cart.map((c) => ({ materialId: c.materialId, actualQty: c.quantity })),
+      },
+      {
+        onSuccess: () => {
+          toast.success("追加申请已提交，等待总部合并发货");
+          setCart([]);
+        },
+        onError: () => toast.error("提交失败"),
+      }
+    );
+  };
 
   return (
     <div className="h-full space-y-4">
@@ -156,7 +101,7 @@ export default function SupplyRequest() {
             className="h-10 px-3 rounded-md bg-card border border-border text-foreground text-sm focus:border-primary focus:outline-none"
           >
             <option value="">选择门店</option>
-            {stores.map((store) => (
+            {activeStores.map((store) => (
               <option key={store.id} value={store.id}>
                 {store.name}
               </option>
@@ -191,8 +136,8 @@ export default function SupplyRequest() {
                       <div className="flex-1">
                         <p className="font-medium text-foreground">{material.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          规格: 1{material.unit_purchase} = {material.conversion_rate}
-                          {material.unit_usage}
+                          规格: 1{material.unitPurchase} = {material.conversionRate}
+                          {material.unitUsage}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
@@ -209,7 +154,7 @@ export default function SupplyRequest() {
                           <span className={`text-xl font-bold font-mono ${qty > 0 ? "text-primary" : "text-muted-foreground"}`}>
                             {qty}
                           </span>
-                          <p className="text-xs text-muted-foreground">{material.unit_purchase}</p>
+                          <p className="text-xs text-muted-foreground">{material.unitPurchase}</p>
                         </div>
                         <Button
                           variant="outline"
@@ -232,12 +177,12 @@ export default function SupplyRequest() {
       {/* Submit Button */}
       <div className="sticky bottom-4 pt-4">
         <Button
-          onClick={() => submitMutation.mutate()}
-          disabled={cart.length === 0 || !selectedStoreId || submitMutation.isPending}
+          onClick={handleSubmit}
+          disabled={cart.length === 0 || !selectedStoreId || createRequestMutation.isPending}
           className="w-full h-12 bg-primary hover:bg-primary/90 text-lg font-semibold"
         >
           <Send className="w-5 h-5 mr-2" />
-          {submitMutation.isPending ? "提交中..." : `提交追加 (${totalItems} 件)`}
+          {createRequestMutation.isPending ? "提交中..." : `提交追加 (${totalItems} 件)`}
         </Button>
       </div>
     </div>

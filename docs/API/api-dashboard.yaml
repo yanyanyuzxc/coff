@@ -1,0 +1,830 @@
+openapi: 3.0.3
+
+info:
+  title: Kakago 平台 API - 仪表盘模块
+  description: |
+    仪表盘（作战室）模块提供全平台实时运营监控数据，包括 KPI 汇总、门店地图负载、
+    实时订单流与异常预警，是各业务模块数据的汇聚呈现层。
+
+    **[待确认]** 标记的接口表示该部分业务逻辑在原型中尚未完整定义，接口结构已按预期设计，供后端参考实现。
+  version: 1.0.0
+
+servers:
+  - url: https://api.kakago.com/v1
+    description: 生产环境
+  - url: https://api-staging.kakago.com/v1
+    description: 测试环境
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: KPI
+    description: 顶部 KPI 指标汇总
+  - name: 门店地图
+    description: 门店分布地图与实时负载状态
+  - name: 实时订单流
+    description: 当前活跃订单实时列表
+  - name: 事件预警
+    description: 订单超时与库存异常预警
+  - name: 客户满意度
+    description: 当日评价汇总（暂未启用）
+  - name: 投诉工单
+    description: 当日投诉工单列表与处理（暂未启用）
+
+paths:
+
+  /dashboard/kpi:
+    get:
+      tags: [KPI]
+      summary: 获取当日 KPI 汇总
+      description: |
+        返回仪表盘顶部所有 KPI 指标，数据均基于当日（00:00 至请求时刻）。
+
+        各指标说明：
+        - **营业门店**：当前 `active` 状态门店数 / 总注册门店数
+        - **今日营收**：当日非取消订单总金额，含与昨日同时段的涨跌幅
+        - **今日出杯**：当日非取消订单总笔数，含与昨日同时段的涨跌幅
+        - **今日复购率**：当日老用户（历史有过下单记录）下单数 / 当日下单用户总数
+        - **用户增长**：今日新增注册用户数与平台累计注册用户总数
+        - **SKU 占比**：按上架时间正序取前 10 个在售产品，返回各产品销售笔数占比
+      x-status: confirmed
+      operationId: getDashboardKPI
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DashboardKPI'
+              example:
+                code: 0
+                message: success
+                data:
+                  merchantStats:
+                    activeCount: 23
+                    totalCount: 31
+                  todayRevenue:
+                    amount: 18432.50
+                    trend: 12.5
+                  todayOrders:
+                    count: 1204
+                    trend: -3.2
+                  repurchaseRate: 48.2
+                  userGrowth:
+                    todayNew: 156
+                    totalRegistered: 86432
+                  skuDistribution:
+                    - productId: "prod-001"
+                      productName: "生椰拿铁"
+                      proportion: 14.0
+                    - productId: "prod-002"
+                      productName: "厚乳燕麦"
+                      proportion: 13.0
+
+  /dashboard/stores/map:
+    get:
+      tags: [门店地图]
+      summary: 获取门店地图数据
+      description: |
+        返回所有已配置有效地理坐标的门店列表及其实时负载状态，用于地图渲染。
+
+        **负载等级划分规则（容量参考上限 160 单）：**
+        - `high`（高负载）：当前活跃订单数 > 100
+        - `normal`（正常）：当前活跃订单数 30～100
+        - `low`（低负载）：当前活跃订单数 < 30
+
+        非营业门店（`status = inactive`）仍返回以便地图标注，`loadLevel` 为 null，`currentOrderCount` 为 0。
+
+        "当前活跃订单数"指该门店当前处于 `pending` + `making` 状态的订单总数。
+      x-status: confirmed
+      operationId: getStoreMapData
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          stores:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/StoreMapItem'
+                          summary:
+                            $ref: '#/components/schemas/StoreMapSummary'
+              example:
+                code: 0
+                message: success
+                data:
+                  stores:
+                    - id: "store-001"
+                      name: "万象城店"
+                      status: "active"
+                      longitude: 117.28
+                      latitude: 31.86
+                      loadLevel: "high"
+                      currentOrderCount: 120
+                      orderCapacity: 160
+                    - id: "store-002"
+                      name: "政务区店"
+                      status: "inactive"
+                      longitude: 117.19
+                      latitude: 31.82
+                      loadLevel: null
+                      currentOrderCount: 0
+                      orderCapacity: 160
+                  summary:
+                    highLoadCount: 5
+                    normalCount: 14
+                    lowLoadCount: 4
+                    inactiveCount: 8
+
+  /dashboard/orders/stream:
+    get:
+      tags: [实时订单流]
+      summary: 获取实时活跃订单列表
+      description: |
+        返回当前处于 `pending`（待接单）或 `making`（制作中）状态的最新订单列表，
+        按下单时间倒序排列。
+
+        订单中的 `storeName` 字段直接内嵌（方案 A），避免客户端二次查询。
+        客户端建议通过短轮询或 WebSocket 保持实时性；收到订单状态变更推送时，
+        若新状态不在 `pending`/`making` 范围内，应将该条目从本地列表移除。
+      x-status: confirmed
+      operationId: getOrderStream
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 30
+            maximum: 100
+          description: 返回条数上限，默认 30，最多 100
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            description: 当前全平台活跃订单总数（不受 limit 限制）
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/ActiveOrder'
+              example:
+                code: 0
+                message: success
+                data:
+                  total: 47
+                  items:
+                    - id: "order-abc123"
+                      orderNo: "KG20260330001"
+                      status: "pending"
+                      createdAt: "2026-03-30T10:23:45Z"
+                      totalAmount: 38.00
+                      storeName: "万象城店"
+                      items:
+                        - productName: "生椰拿铁"
+                          quantity: 2
+                        - productName: "厚乳燕麦"
+                          quantity: 1
+
+  /dashboard/alerts:
+    get:
+      tags: [事件预警]
+      summary: 获取当前事件预警列表
+      description: |
+        返回当前所有活跃异常预警，按严重程度排序（`high` 优先），包含两类预警：
+
+        **1. 订单超时预警（type = order）**
+        - 触发条件：`pending` 状态的订单创建时间超过 3 分钟
+        - 严重程度：等待 3～5 分钟为 `medium`，超过 5 分钟为 `high`
+        - 每次最多返回等待时间最长的 5 条
+        - `detail` 格式示例：`万象城店 · 订单 KG20260330001 已等待 7 分钟`
+
+        **2. 库存不足预警（type = supply）**
+        - 触发条件：门店某原料当前库存数量 < 20
+        - 严重程度：库存 10～19 为 `medium`，库存 < 10 为 `high`
+        - 每次最多返回库存量最低的 5 条
+        - `detail` 格式示例：`政务区店 · 燕麦奶 仅剩 8`
+
+        客户端建议每 30 秒主动轮询一次；订单状态发生变更时也应触发刷新。
+      x-status: confirmed
+      operationId: getDashboardAlerts
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          highCount:
+                            type: integer
+                            description: 当前高危预警总数
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/Alert'
+              example:
+                code: 0
+                message: success
+                data:
+                  highCount: 2
+                  items:
+                    - id: "alert-order-abc123"
+                      type: "order"
+                      title: "订单超时未接"
+                      detail: "万象城店 · 订单 KG20260330001 已等待 7 分钟"
+                      triggeredAt: "2026-03-30T10:16:00Z"
+                      severity: "high"
+                    - id: "alert-supply-inv001"
+                      type: "supply"
+                      title: "原料库存预警"
+                      detail: "政务区店 · 燕麦奶 仅剩 8"
+                      triggeredAt: "2026-03-30T10:23:00Z"
+                      severity: "high"
+                    - id: "alert-order-def456"
+                      type: "order"
+                      title: "订单超时未接"
+                      detail: "滨湖店 · 订单 KG20260330044 已等待 4 分钟"
+                      triggeredAt: "2026-03-30T10:19:00Z"
+                      severity: "medium"
+
+  /dashboard/customer-satisfaction:
+    get:
+      tags: [客户满意度]
+      summary: 获取当日客户满意度汇总
+      description: |
+        返回当日（00:00 至请求时刻）的客户评价汇总数据，包括平均评分、好评率及最新 5 条评价。
+
+        好评率计算规则：评分 ≥ 4 分的评价数 / 当日总评价数。
+
+        **【暂未启用】** 此区块组件已开发完成，尚未在仪表盘页面渲染，待业务决策后上线。
+      x-status: pending
+      operationId: getCustomerSatisfaction
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/CustomerSatisfactionSummary'
+              example:
+                code: 0
+                message: success
+                data:
+                  totalReviews: 128
+                  avgRating: 4.3
+                  positiveRate: 87.5
+                  recentReviews:
+                    - id: "review-001"
+                      customerName: "张三"
+                      rating: 5
+                      comment: "很好喝，下次还来！"
+                      createdAt: "2026-03-30T10:20:00Z"
+                    - id: "review-002"
+                      customerName: null
+                      rating: 3
+                      comment: "等待时间有点长"
+                      createdAt: "2026-03-30T10:18:00Z"
+
+  /dashboard/tickets:
+    get:
+      tags: [投诉工单]
+      summary: 获取当日投诉工单列表
+      description: |
+        返回当日（00:00 至请求时刻）的投诉工单列表，按创建时间倒序排列。
+        `customerName` 和 `customerPhone` 来自关联订单的客户信息，手机号建议脱敏后返回。
+
+        **【暂未启用】** 此区块组件已开发完成，尚未在仪表盘页面渲染，待业务决策后上线。
+      x-status: pending
+      operationId: getDashboardTickets
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, processing, resolved]
+          description: 按处理状态筛选，不传则返回当日所有状态工单
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          summary:
+                            type: object
+                            description: 各状态工单数量汇总
+                            properties:
+                              total:
+                                type: integer
+                              pendingCount:
+                                type: integer
+                              processingCount:
+                                type: integer
+                              resolvedCount:
+                                type: integer
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/Ticket'
+              example:
+                code: 0
+                message: success
+                data:
+                  summary:
+                    total: 12
+                    pendingCount: 3
+                    processingCount: 5
+                    resolvedCount: 4
+                  items:
+                    - id: "ticket-001"
+                      ticketNo: "TK20260330001"
+                      title: "饮品口味投诉"
+                      description: "糖度过高，与要求不符"
+                      status: "pending"
+                      priority: "high"
+                      createdAt: "2026-03-30T09:15:00Z"
+                      customerName: "李四"
+                      customerPhone: "138****8888"
+                      relatedOrderNo: "KG20260330088"
+
+  /dashboard/tickets/{ticketId}/status:
+    patch:
+      tags: [投诉工单]
+      summary: 推进工单处理状态
+      description: |
+        按状态机规则推进投诉工单的处理进度：
+
+        `pending`（待处理）→ `processing`（处理中）→ `resolved`（已完成）
+
+        约束：
+        - 状态只能向前推进，不可回退
+        - `resolved` 状态的工单不可再次变更
+
+        **【暂未启用】** 此功能随投诉工单区块一同暂未上线。
+      x-status: pending
+      operationId: updateTicketStatus
+      parameters:
+        - $ref: '#/components/parameters/TicketId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [processing, resolved]
+                  description: 目标状态，只能为 processing 或 resolved
+            example:
+              status: "processing"
+      responses:
+        '200':
+          description: 状态更新成功，返回更新后的工单完整数据
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Ticket'
+              example:
+                code: 0
+                message: success
+                data:
+                  id: "ticket-001"
+                  ticketNo: "TK20260330001"
+                  title: "饮品口味投诉"
+                  description: "糖度过高，与要求不符"
+                  status: "processing"
+                  priority: "high"
+                  createdAt: "2026-03-30T09:15:00Z"
+                  customerName: "李四"
+                  customerPhone: "138****8888"
+                  relatedOrderNo: "KG20260330088"
+        '404':
+          description: 工单不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 40401
+                message: 工单不存在
+        '409':
+          description: 状态流转不合法（工单已完成或目标状态为回退）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 40901
+                message: 工单已完成，不可再次变更状态
+
+components:
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 使用登录接口返回的 access_token，格式为 Bearer <token>
+
+  parameters:
+    TicketId:
+      name: ticketId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: 工单 ID
+
+  schemas:
+
+    # ── 通用响应结构 ──────────────────────────────────────────
+
+    Response:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          type: integer
+          description: 业务状态码，0 表示成功
+          example: 0
+        message:
+          type: string
+          example: success
+        data:
+          description: 业务数据，类型因接口而异
+
+    PagedResponse:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          type: integer
+          example: 0
+        message:
+          type: string
+          example: success
+        data:
+          type: object
+          required: [total, page, pageSize, items]
+          properties:
+            total:
+              type: integer
+              description: 符合条件的总记录数
+            page:
+              type: integer
+              description: 当前页码（从 1 开始）
+            pageSize:
+              type: integer
+              description: 每页条数
+            items:
+              type: array
+              description: 当前页数据列表
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: integer
+          description: 错误码
+        message:
+          type: string
+          description: 错误描述
+
+    # ── 业务实体 Schema ───────────────────────────────────────
+
+    DashboardKPI:
+      x-status: confirmed
+      type: object
+      description: 仪表盘顶部 KPI 全量数据
+      properties:
+        merchantStats:
+          type: object
+          description: 门店运营统计
+          properties:
+            activeCount:
+              type: integer
+              description: 当前营业中（status=active）门店数
+            totalCount:
+              type: integer
+              description: 平台注册门店总数
+        todayRevenue:
+          type: object
+          description: 今日营收，不含已取消订单
+          properties:
+            amount:
+              type: number
+              format: decimal
+              description: 今日营收金额（元）
+            trend:
+              type: number
+              description: 与昨日同时段对比的涨跌幅，百分比；正数为增长，负数为下降（如 12.5 表示 +12.5%）
+        todayOrders:
+          type: object
+          description: 今日出杯量，不含已取消订单
+          properties:
+            count:
+              type: integer
+              description: 今日订单笔数
+            trend:
+              type: number
+              description: 与昨日同时段对比的涨跌幅，百分比
+        repurchaseRate:
+          type: number
+          description: 今日复购率，当日老用户（历史有过下单记录）下单数占当日下单用户总数的比率，百分比（如 48.2 表示 48.2%）
+        userGrowth:
+          type: object
+          description: 用户增长数据
+          properties:
+            todayNew:
+              type: integer
+              description: 今日新增注册用户数
+            totalRegistered:
+              type: integer
+              description: 平台累计注册用户总数
+        skuDistribution:
+          type: array
+          description: 前 10 个在售产品的销售占比，按上架时间正序取前 10，每项含销售笔数占总笔数的比率
+          items:
+            type: object
+            properties:
+              productId:
+                type: string
+                format: uuid
+                description: 产品 ID
+              productName:
+                type: string
+                description: 产品名称（展示时截取前 4 个字符）
+              proportion:
+                type: number
+                description: 该产品今日销售笔数占总销售笔数的比率，百分比（如 14.0 表示 14.0%）
+
+    StoreMapItem:
+      x-status: confirmed
+      type: object
+      description: 地图上单个门店的位置与负载数据
+      required: [id, name, status, longitude, latitude, currentOrderCount, orderCapacity]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: 门店 ID
+        name:
+          type: string
+          description: 门店名称
+        status:
+          type: string
+          enum: [active, inactive]
+          description: 营业状态：active=营业中，inactive=非营业
+        longitude:
+          type: number
+          description: 地理经度
+        latitude:
+          type: number
+          description: 地理纬度
+        loadLevel:
+          type: string
+          nullable: true
+          enum: [high, normal, low]
+          description: |
+            负载等级（仅营业中门店有值，非营业门店为 null）：
+            - high：当前活跃订单数 > 100
+            - normal：当前活跃订单数 30～100
+            - low：当前活跃订单数 < 30
+        currentOrderCount:
+          type: integer
+          description: 当前处于 pending 和 making 状态的订单总数
+        orderCapacity:
+          type: integer
+          description: 门店单位时段最大承接订单数参考上限（当前为 160）
+
+    StoreMapSummary:
+      x-status: confirmed
+      type: object
+      description: 地图图例统计数据
+      properties:
+        highLoadCount:
+          type: integer
+          description: 高负载营业门店数
+        normalCount:
+          type: integer
+          description: 正常负载营业门店数
+        lowLoadCount:
+          type: integer
+          description: 低负载营业门店数
+        inactiveCount:
+          type: integer
+          description: 非营业门店数
+
+    ActiveOrder:
+      x-status: confirmed
+      type: object
+      description: 实时订单流中的单条活跃订单
+      required: [id, orderNo, status, createdAt, totalAmount, storeName, items]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: 订单 ID
+        orderNo:
+          type: string
+          description: 订单编号
+        status:
+          type: string
+          enum: [pending, making]
+          description: 订单状态：pending=待接单，making=制作中
+        createdAt:
+          type: string
+          format: date-time
+          description: 下单时间
+        totalAmount:
+          type: number
+          format: decimal
+          description: 订单总金额（元）
+        storeName:
+          type: string
+          description: 所属门店名称，直接内嵌以减少客户端请求（关联方案 A）
+        items:
+          type: array
+          description: 订单商品明细列表
+          items:
+            type: object
+            properties:
+              productName:
+                type: string
+                description: 商品名称
+              quantity:
+                type: integer
+                description: 购买数量
+
+    Alert:
+      x-status: confirmed
+      type: object
+      description: 单条异常预警记录
+      required: [id, type, title, detail, triggeredAt, severity]
+      properties:
+        id:
+          type: string
+          description: 预警唯一标识（订单预警格式如 alert-order-{orderId}，库存预警如 alert-supply-{inventoryId}）
+        type:
+          type: string
+          enum: [order, supply]
+          description: 预警类型：order=订单超时未接，supply=原料库存不足
+        title:
+          type: string
+          description: 预警标题（如"订单超时未接"、"原料库存预警"）
+        detail:
+          type: string
+          description: 预警详情，包含门店名与关键数值（等待时长或剩余库存）
+        triggeredAt:
+          type: string
+          format: date-time
+          description: 预警触发时间（订单预警取下单时间，库存预警取检测时间）
+        severity:
+          type: string
+          enum: [high, medium]
+          description: |
+            严重程度：
+            - high（高危）：订单等待 > 5 分钟，或库存数量 < 10
+            - medium（中危）：订单等待 3～5 分钟，或库存数量 10～19
+
+    CustomerSatisfactionSummary:
+      x-status: pending
+      type: object
+      description: 当日客户满意度汇总（暂未启用）
+      properties:
+        totalReviews:
+          type: integer
+          description: 今日评价总条数
+        avgRating:
+          type: number
+          description: 今日平均评分（1.0～5.0，保留一位小数）
+        positiveRate:
+          type: number
+          description: 今日好评率，评分 ≥ 4 分的占比，百分比（如 87.5 表示 87.5%）
+        recentReviews:
+          type: array
+          description: 最新 5 条评价，按评价时间倒序
+          items:
+            $ref: '#/components/schemas/Review'
+
+    Review:
+      x-status: pending
+      type: object
+      description: 单条用户评价（暂未启用）
+      required: [id, rating, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: 评价 ID
+        customerName:
+          type: string
+          nullable: true
+          description: 评价用户名，为空时展示"匿名"
+        rating:
+          type: integer
+          description: 评分，取值 1～5（星）
+        comment:
+          type: string
+          nullable: true
+          description: 评价文字内容
+        createdAt:
+          type: string
+          format: date-time
+          description: 评价时间
+
+    Ticket:
+      x-status: pending
+      type: object
+      description: 单条投诉工单（暂未启用）
+      required: [id, ticketNo, title, status, priority, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: 工单 ID
+        ticketNo:
+          type: string
+          description: 工单编号
+        title:
+          type: string
+          description: 工单标题 / 投诉类型
+        description:
+          type: string
+          nullable: true
+          description: 问题详细描述
+        status:
+          type: string
+          enum: [pending, processing, resolved]
+          description: 处理状态：pending=待处理，processing=处理中，resolved=已完成
+        priority:
+          type: string
+          enum: [high, medium, low]
+          description: 优先级：high=高，medium=中，low=低
+        createdAt:
+          type: string
+          format: date-time
+          description: 工单创建时间
+        customerName:
+          type: string
+          nullable: true
+          description: 投诉客户姓名，来自关联订单的客户信息
+        customerPhone:
+          type: string
+          nullable: true
+          description: 投诉客户手机号，来自关联订单，建议脱敏后返回（如 138****8888）
+        relatedOrderNo:
+          type: string
+          nullable: true
+          description: 关联订单编号；若工单无关联订单，返回工单编号本身

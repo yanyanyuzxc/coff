@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CampaignForm } from "./CampaignForm";
 import { Plus, Play, Pause } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
+import { useCampaigns, useUpdateCampaignStatus } from "@/hooks/use-marketing";
 
 const segmentLabels: Record<string, string> = {
   new: "新用户", active: "活跃老客", sleeping: "沉睡用户", lost: "流失用户", all: "全部",
@@ -18,35 +18,44 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
   active: { label: "进行中", variant: "default" },
   paused: { label: "已暂停", variant: "outline" },
   completed: { label: "已结束", variant: "secondary" },
+  ended: { label: "已结束", variant: "secondary" },
 };
 
 export function CampaignList() {
-  const queryClient = useQueryClient();
   const [formOpen, setFormOpen] = useState(false);
+  const [publishTarget, setPublishTarget] = useState<{ id: string; name: string } | null>(null);
 
-  const { data: campaigns = [] } = useQuery({
-    queryKey: ["marketing_campaigns"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("marketing_campaigns")
-        .select("*, coupons(name)")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
-    },
-  });
+  const { data: campaignsData } = useCampaigns();
+  const campaigns = campaignsData?.items ?? [];
 
-  const toggleMutation = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const newStatus = status === "active" ? "paused" : "active";
-      const { error } = await supabase.from("marketing_campaigns").update({ status: newStatus }).eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["marketing_campaigns"] });
-      toast({ title: "状态已更新" });
-    },
-  });
+  const toggleMutation = useUpdateCampaignStatus();
+
+  const handleToggle = (id: string, name: string, status: string) => {
+    if (status === "draft") {
+      setPublishTarget({ id, name });
+      return;
+    }
+    const newStatus = status === "active" ? "paused" : "active";
+    toggleMutation.mutate(
+      { id, status: newStatus },
+      {
+        onSuccess: () => toast({ title: "状态已更新" }),
+        onError: (e) => toast({ title: "操作失败", description: e.message, variant: "destructive" }),
+      }
+    );
+  };
+
+  const handleConfirmPublish = () => {
+    if (!publishTarget) return;
+    toggleMutation.mutate(
+      { id: publishTarget.id, status: "active" },
+      {
+        onSuccess: () => toast({ title: "活动已发布", description: `「${publishTarget.name}」已开始执行` }),
+        onError: (e) => toast({ title: "发布失败", description: e.message, variant: "destructive" }),
+        onSettled: () => setPublishTarget(null),
+      }
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -58,6 +67,23 @@ export function CampaignList() {
       </div>
 
       {formOpen && <CampaignForm open={formOpen} onOpenChange={setFormOpen} />}
+
+      <AlertDialog open={!!publishTarget} onOpenChange={(open) => !open && setPublishTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>发布活动</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定发布「{publishTarget?.name}」？发布后活动将立即开始执行，无法撤回为草稿。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmPublish} disabled={toggleMutation.isPending}>
+              确认发布
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div className="rounded-lg border border-border overflow-hidden">
         <Table>
@@ -74,27 +100,29 @@ export function CampaignList() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {campaigns.map((c: any) => {
+            {campaigns.map((c) => {
               const sc = statusConfig[c.status] ?? statusConfig.draft;
+              const isEnded = c.status === "completed" || c.status === "ended";
               return (
                 <TableRow key={c.id} className="border-border">
                   <TableCell className="font-medium">{c.name}</TableCell>
-                  <TableCell>{segmentLabels[c.target_segment] ?? c.target_segment}</TableCell>
-                  <TableCell>{c.coupons?.name ?? "-"}</TableCell>
-                  <TableCell className="numeric">{c.sent_count}/{c.target_count}</TableCell>
-                  <TableCell className="numeric">{c.used_count}</TableCell>
+                  <TableCell>{segmentLabels[c.targetSegment] ?? c.targetSegment}</TableCell>
+                  <TableCell>{c.couponName ?? "-"}</TableCell>
+                  <TableCell className="numeric">{c.sentCount}/{c.targetCount}</TableCell>
+                  <TableCell className="numeric">{c.usedCount}</TableCell>
                   <TableCell>
                     <Badge variant={sc.variant} className="text-xs">{sc.label}</Badge>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    {c.start_at ? format(new Date(c.start_at), "MM/dd HH:mm") : "-"}
+                    {c.startAt ? format(new Date(c.startAt), "MM/dd HH:mm") : "-"}
                   </TableCell>
                   <TableCell className="text-right">
                     <Button
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7"
-                      onClick={() => toggleMutation.mutate({ id: c.id, status: c.status })}
+                      onClick={() => handleToggle(c.id, c.name, c.status)}
+                      disabled={toggleMutation.isPending || isEnded}
                     >
                       {c.status === "active" ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                     </Button>

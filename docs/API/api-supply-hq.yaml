@@ -1,0 +1,955 @@
+openapi: 3.0.3
+
+info:
+  title: Kakago 平台 API - 供应链总部库存管理模块
+  description: |
+    管理总部仓库的库存档案、采购入库、出库执行及直供流水，覆盖 `/supply/hq-warehouse` 子模块的四个 Tab。
+
+    **[待确认]** 标记的接口表示该部分业务逻辑在原型中尚未完整定义，接口结构已按预期设计，供后端参考实现。
+  version: 1.0.0
+
+servers:
+  - url: https://api.kakago.com/v1
+    description: 生产环境
+  - url: https://api-staging.kakago.com/v1
+    description: 测试环境
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: HQInventory
+    description: 总部库存档案（实仓看板）
+  - name: HQInbound
+    description: 总部采购入库
+  - name: HQOutbound
+    description: 总部出库执行
+  - name: DirectSupply
+    description: 直供流水查阅
+
+paths:
+
+  # ──────────────────────────────────────────────────────────
+  # 总部库存档案（实仓看板）
+  # ──────────────────────────────────────────────────────────
+
+  /supply/hq-inventory:
+    get:
+      tags: [HQInventory]
+      summary: 获取总部库存列表
+      description: |
+        返回总部仓库中全部物料的当前库存状态，用于实仓看板展示。
+        结果为全量返回，无筛选，无分页。
+
+        展示字段包括：物料名称、库存单位、当前库存量、待配送数量（已出库但门店未签收的数量）、
+        加权平均单价、批次号、生产日期、保质期截止日期（临期 7 天内由前端标红提示）。
+      x-status: confirmed
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/HQInventoryItem'
+              example:
+                code: 0
+                message: success
+                data:
+                  - id: "hqi-001"
+                    materialId: "mat-001"
+                    materialName: "厚椰乳"
+                    unitUsage: "ml"
+                    currentQty: 240000
+                    pendingShipmentQty: 36000
+                    weightedAvgPrice: 0.05
+                    batchNo: "B2024-001"
+                    batchProductionDate: "2024-03-01T00:00:00Z"
+                    batchExpiryDate: "2024-09-01T00:00:00Z"
+
+  /supply/hq-inventory/{inventoryId}/adjust:
+    post:
+      tags: [HQInventory]
+      summary: 总部库存盘点调整
+      description: |
+        对指定物料进行实物盘点校准，将当前库存量更新为实测值。
+
+        **原子操作：**
+        1. 更新总部库存档案（currentQty 设为实测值）
+        2. 写入总部库存操作日志（type = adjustment）
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/InventoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actualQty, reason]
+              properties:
+                actualQty:
+                  type: integer
+                  description: 实际盘点数量（消耗单位，必填，须≥0）
+                reason:
+                  type: string
+                  description: 调整原因（必填）
+            example:
+              actualQty: 230000
+              reason: "月度盘点校准"
+      responses:
+        '200':
+          description: 盘点调整成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/HQInventoryItem'
+        '404':
+          description: 库存档案不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 参数校验失败（如实测值为负数）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ──────────────────────────────────────────────────────────
+  # 总部采购入库
+  # ──────────────────────────────────────────────────────────
+
+  /supply/hq-inbounds:
+    get:
+      tags: [HQInbound]
+      summary: 获取采购入库记录列表
+      description: |
+        返回全部采购入库流水记录，按创建时间降序排列。结果为全量返回，无筛选，无分页。
+      x-status: confirmed
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/HQInbound'
+              example:
+                code: 0
+                message: success
+                data:
+                  - id: "inb-001"
+                    materialId: "mat-001"
+                    materialName: "厚椰乳"
+                    supplier: "椰乳供应商A"
+                    purchaseQty: 20
+                    unitPurchase: "箱"
+                    unitPrice: 600.00
+                    totalCost: 12000.00
+                    batchNo: "B2024-001"
+                    productionDate: "2024-03-01T00:00:00Z"
+                    expiryDate: "2024-09-01T00:00:00Z"
+                    createdAt: "2024-03-05T10:30:00Z"
+
+    post:
+      tags: [HQInbound]
+      summary: 新增采购入库
+      description: |
+        提交一笔新的采购入库记录，触发总部库存自动更新。
+
+        **原子操作：**
+        1. 创建采购入库记录
+        2. 更新总部库存档案（currentQty += purchaseQty × conversionRate）
+        3. 重新计算加权平均单价：新均价 = (原库存 × 原均价 + 本次入库消耗量 × 本次单价折算) ÷ (原库存 + 本次入库消耗量)
+        4. 写入总部库存操作日志（type = inbound）
+
+        **表单参考数据：** 提交前可通过物料详情接口获取物料主数据（采购/消耗规格、换算率、MPU、满载容量）作为参考。
+      x-status: confirmed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HQInboundCreateRequest'
+            example:
+              materialId: "mat-001"
+              supplier: "椰乳供应商A"
+              purchaseQty: 20
+              unitPrice: 600.00
+              batchNo: "B2024-002"
+              productionDate: "2024-03-10T00:00:00Z"
+              expiryDate: "2024-09-10T00:00:00Z"
+      responses:
+        '201':
+          description: 入库成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/HQInbound'
+        '404':
+          description: 物料不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 参数校验失败（采购数量或单价须大于 0）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ──────────────────────────────────────────────────────────
+  # 总部出库执行
+  # ──────────────────────────────────────────────────────────
+
+  /supply/hq-outbounds:
+    get:
+      tags: [HQOutbound]
+      summary: 获取出库单列表
+      description: |
+        返回全部出库单，按状态分组展示（待发货 / 待配送 / 已签收）。
+        每条记录含目标门店信息、配送单号、创建时间及物料明细。
+        结果为全量返回，无筛选，无分页。
+
+        **关联字段返回方式（5.4节）：** 方案 A（内嵌门店名称和物料名称）。**[已确认 2026-03-30]**
+      x-status: confirmed
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/HQOutbound'
+              example:
+                code: 0
+                message: success
+                data:
+                  - id: "out-001"
+                    storeId: "store-abc123"
+                    storeName: "朝阳大悦城店"
+                    status: "pending"
+                    logisticsNo: null
+                    notes: "智能推配系统生成"
+                    shippedAt: null
+                    createdAt: "2024-03-10T09:00:00Z"
+                    items:
+                      - id: "outi-001"
+                        materialId: "mat-001"
+                        materialName: "厚椰乳"
+                        unitUsage: "ml"
+                        quantity: 36000
+
+  /supply/hq-outbounds/{outboundId}:
+    get:
+      tags: [HQOutbound]
+      summary: 获取出库单详情
+      description: 获取指定出库单的完整信息，含所有物料明细。
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/OutboundId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/HQOutbound'
+        '404':
+          description: 出库单不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /supply/hq-outbounds/{outboundId}/ship:
+    post:
+      tags: [HQOutbound]
+      summary: 确认发货
+      description: |
+        将出库单状态从「待发货」变更为「待配送」，生成配送单号并记录发货时间。
+
+        **前提条件：** 出库单当前状态须为 `pending`（待发货）。
+
+        **配送单号生成规则：** `PS` + 门店 ID 前 6 位（大写）+ 4 位顺序号（基于该门店历史非 pending 出库单数量 + 1），
+        示例：`PS-ABCDEF-0001`。
+
+        **注意：** 确认发货时不立即扣减总部库存。总部库存的可用量 = 库存档案 currentQty − 所有 pending/shipped 状态出库单中该物料的待发货数量之和。
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/OutboundId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notes:
+                  type: string
+                  nullable: true
+                  description: 备注（可选）
+      responses:
+        '200':
+          description: 确认发货成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/HQOutbound'
+              example:
+                code: 0
+                message: success
+                data:
+                  id: "out-001"
+                  storeId: "store-abc123"
+                  storeName: "朝阳大悦城店"
+                  status: "shipped"
+                  logisticsNo: "PS-STOREA-0001"
+                  shippedAt: "2024-03-10T14:00:00Z"
+                  createdAt: "2024-03-10T09:00:00Z"
+                  items: []
+        '404':
+          description: 出库单不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 出库单当前状态不允许执行此操作（非 pending 状态）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 40901
+                message: "出库单当前状态为 shipped，无法再次确认发货"
+
+  /supply/hq-outbounds/{outboundId}/delivery-note:
+    get:
+      tags: [HQOutbound]
+      summary: 获取配送单打印数据
+      description: |
+        返回指定出库单的配送单打印所需数据，包含配送单号、门店名称、发货时间、
+        物料明细（序号、物料名称、数量、单位）及签字区占位信息。
+
+        **前提条件：** 出库单当前状态须为 `shipped`（待配送），即已完成确认发货。
+      x-status: confirmed
+      parameters:
+        - $ref: '#/components/parameters/OutboundId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DeliveryNote'
+              example:
+                code: 0
+                message: success
+                data:
+                  logisticsNo: "PS-STOREA-0001"
+                  storeName: "朝阳大悦城店"
+                  storeAddress: "北京市朝阳区朝阳大悦城 B1"
+                  shippedAt: "2024-03-10T14:00:00Z"
+                  items:
+                    - seq: 1
+                      materialName: "厚椰乳"
+                      quantity: 36000
+                      unit: "ml"
+        '404':
+          description: 出库单不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 出库单尚未确认发货，无法获取配送单
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ──────────────────────────────────────────────────────────
+  # 直供流水查阅
+  # ──────────────────────────────────────────────────────────
+
+  /supply/direct-supply-ledger:
+    get:
+      tags: [DirectSupply]
+      summary: 获取直供流水列表
+      description: |
+        返回直供模式下总部向供应商下达的全部门店直送指令流水，按指令日期降序排列。
+        本接口为只读查阅，不提供新建或状态变更操作（指令由其他业务流程生成）。
+        结果为全量返回，无筛选，无分页。
+      x-status: confirmed
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Response'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DirectSupplyLedger'
+              example:
+                code: 0
+                message: success
+                data:
+                  - id: "dsl-001"
+                    instructionDate: "2024-03-10T00:00:00Z"
+                    supplier: "咖啡豆供应商B"
+                    storeId: "store-abc123"
+                    storeName: "朝阳大悦城店"
+                    materialId: "mat-003"
+                    materialName: "意式咖啡豆"
+                    orderQty: 5
+                    unitPurchase: "袋"
+                    status: "confirmed"
+
+  # ──────────────────────────────────────────────────────────
+  # 总部库存操作日志
+  # ──────────────────────────────────────────────────────────
+
+  /supply/hq-inventory-logs:
+    get:
+      tags: [HQInventory]
+      summary: 获取总部库存操作日志
+      description: |
+        返回总部库存的变更流水记录，用于溯源审计。
+        支持按物料筛选和按时间范围筛选，按操作时间降序排列。
+      x-status: confirmed
+      parameters:
+        - name: materialId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: 按物料 ID 筛选
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [inbound, adjustment]
+          description: 按操作类型筛选。inbound=采购入库；adjustment=盘点调整
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: 开始日期（含），格式 YYYY-MM-DD
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: 结束日期（含），格式 YYYY-MM-DD
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+          description: 页码，从 1 开始
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+          description: 每页条数
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/HQInventoryLog'
+
+components:
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 使用登录接口返回的 access_token，格式为 Bearer <token>
+
+  parameters:
+    InventoryId:
+      name: inventoryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: 总部库存档案 ID
+
+    OutboundId:
+      name: outboundId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: 出库单 ID
+
+  schemas:
+
+    # ── 通用响应结构 ──────────────────────────────────────────
+
+    Response:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          type: integer
+          description: 业务状态码，0 表示成功
+          example: 0
+        message:
+          type: string
+          example: success
+        data:
+          description: 业务数据，类型因接口而异
+
+    PagedResponse:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          type: integer
+          example: 0
+        message:
+          type: string
+          example: success
+        data:
+          type: object
+          required: [total, page, pageSize, items]
+          properties:
+            total:
+              type: integer
+              description: 符合条件的总记录数
+            page:
+              type: integer
+              description: 当前页码（从 1 开始）
+            pageSize:
+              type: integer
+              description: 每页条数
+            items:
+              type: array
+              description: 当前页数据列表
+              items:
+                type: object
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: integer
+          description: 错误码
+        message:
+          type: string
+          description: 错误描述
+
+    # ── 总部库存档案（HQ Inventory）──────────────────────────
+
+    HQInventoryItem:
+      x-status: confirmed
+      type: object
+      description: 总部库存档案条目
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        materialId:
+          type: string
+          format: uuid
+          description: 关联物料 ID
+        materialName:
+          type: string
+          description: 物料名称（内嵌）
+        unitUsage:
+          type: string
+          description: 消耗规格（内嵌）
+        currentQty:
+          type: integer
+          description: 当前实仓库存（消耗单位）
+        pendingShipmentQty:
+          type: integer
+          description: 待配送数量（已出库但门店未签收的数量，消耗单位）
+        weightedAvgPrice:
+          type: number
+          format: decimal
+          description: 加权平均单价（元/消耗单位），由每次采购入库自动重新计算
+        batchNo:
+          type: string
+          nullable: true
+          description: 当前批次号
+        batchProductionDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: 当前批次生产日期
+        batchExpiryDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: 当前批次保质期截止日期（临期 7 天内前端标红警告）
+
+    # ── 总部采购入库记录（HQ Inbound）────────────────────────
+
+    HQInbound:
+      x-status: confirmed
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        materialId:
+          type: string
+          format: uuid
+          description: 关联物料 ID
+        materialName:
+          type: string
+          description: 物料名称（内嵌）
+        supplier:
+          type: string
+          description: 供应商名称
+        purchaseQty:
+          type: integer
+          description: 采购数量（采购单位）
+        unitPurchase:
+          type: string
+          description: 采购规格（内嵌自物料，如：箱）
+        unitPrice:
+          type: number
+          format: decimal
+          description: 采购单价（元/采购单位）
+        totalCost:
+          type: number
+          format: decimal
+          readOnly: true
+          description: 采购总额（系统计算：purchaseQty × unitPrice）
+        batchNo:
+          type: string
+          nullable: true
+          description: 批次号
+        productionDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: 生产日期
+        expiryDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: 保质期截止日期
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: 入库时间（系统生成）
+
+    HQInboundCreateRequest:
+      type: object
+      required: [materialId, supplier, purchaseQty, unitPrice]
+      properties:
+        materialId:
+          type: string
+          format: uuid
+          description: 关联物料 ID（必填）
+        supplier:
+          type: string
+          description: 供应商名称（必填）
+        purchaseQty:
+          type: integer
+          description: 采购数量（采购单位，必填，须大于 0）
+        unitPrice:
+          type: number
+          format: decimal
+          description: 采购单价（元/采购单位，必填，须大于 0）
+        batchNo:
+          type: string
+          nullable: true
+          description: 批次号（可选）
+        productionDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: 生产日期（可选）
+        expiryDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: 保质期截止日期（可选）
+
+    # ── 总部出库单（HQ Outbound）──────────────────────────────
+
+    HQOutbound:
+      x-status: confirmed
+      type: object
+      description: 总部出库单（方案A：内嵌门店名称和物料信息，已确认 2026-03-30）
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        storeId:
+          type: string
+          format: uuid
+          description: 目标门店 ID
+        storeName:
+          type: string
+          description: 目标门店名称（内嵌）
+        status:
+          type: string
+          enum: [pending, shipped, received]
+          description: >
+            出库单状态。
+            pending=待发货；shipped=待配送（已确认发货，物流运输中）；received=已签收（门店已确认收货）
+        logisticsNo:
+          type: string
+          nullable: true
+          description: 配送单号（确认发货时生成，格式：PS + 门店ID前6位大写 + 4位顺序号）
+        notes:
+          type: string
+          nullable: true
+          description: 备注
+        shippedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 实际发货时间
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: 创建时间（系统生成）
+        items:
+          type: array
+          description: 出库明细列表
+          items:
+            $ref: '#/components/schemas/HQOutboundItem'
+
+    HQOutboundItem:
+      x-status: confirmed
+      type: object
+      description: 出库单明细（方案A：内嵌物料名称和消耗规格，已确认 2026-03-30）
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        materialId:
+          type: string
+          format: uuid
+          description: 关联物料 ID
+        materialName:
+          type: string
+          description: 物料名称（内嵌）
+        unitUsage:
+          type: string
+          description: 消耗规格（内嵌）
+        quantity:
+          type: integer
+          description: 发货数量（消耗单位）
+
+    # ── 配送单打印数据（Delivery Note）───────────────────────
+
+    DeliveryNote:
+      x-status: confirmed
+      type: object
+      description: 配送单打印所需数据
+      properties:
+        logisticsNo:
+          type: string
+          description: 配送单号
+        storeName:
+          type: string
+          description: 门店名称
+        storeAddress:
+          type: string
+          description: 门店地址
+        shippedAt:
+          type: string
+          format: date-time
+          description: 发货时间
+        items:
+          type: array
+          description: 物料明细列表
+          items:
+            type: object
+            properties:
+              seq:
+                type: integer
+                description: 序号
+              materialName:
+                type: string
+                description: 物料名称
+              quantity:
+                type: integer
+                description: 数量
+              unit:
+                type: string
+                description: 单位
+
+    # ── 直供流水记录（Direct Supply Ledger）─────────────────
+
+    DirectSupplyLedger:
+      x-status: confirmed
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        instructionDate:
+          type: string
+          format: date-time
+          description: 指令日期
+        supplier:
+          type: string
+          description: 供应商名称
+        storeId:
+          type: string
+          format: uuid
+          description: 目标门店 ID
+        storeName:
+          type: string
+          description: 门店名称（内嵌）
+        materialId:
+          type: string
+          format: uuid
+          description: 关联物料 ID
+        materialName:
+          type: string
+          description: 物料名称（内嵌）
+        orderQty:
+          type: integer
+          description: 指令数量（采购单位）
+        unitPurchase:
+          type: string
+          description: 采购规格（内嵌）
+        status:
+          type: string
+          enum: [ordered, confirmed]
+          description: >
+            流水状态。
+            ordered=已下达（指令已发出，等待供应商确认）；
+            confirmed=已确认（供应商已确认收到指令）
+
+    # ── 总部库存操作日志（HQ Inventory Log）──────────────────
+
+    HQInventoryLog:
+      x-status: confirmed
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        materialId:
+          type: string
+          format: uuid
+          description: 关联物料 ID
+        materialName:
+          type: string
+          description: 物料名称（内嵌）
+        type:
+          type: string
+          enum: [inbound, adjustment]
+          description: 操作类型。inbound=采购入库；adjustment=盘点调整
+        refId:
+          type: string
+          nullable: true
+          description: 关联业务单据 ID（如采购入库记录 ID）
+        previousQty:
+          type: integer
+          description: 变更前数量（消耗单位）
+        newQty:
+          type: integer
+          description: 变更后数量（消耗单位）
+        diff:
+          type: integer
+          description: 差异值（正为增，负为减，消耗单位）
+        reason:
+          type: string
+          nullable: true
+          description: 操作原因
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: 操作时间
+
+# ── Changelog ────────────────────────────────────────────────
+# 2026-03-30  确认 GET /supply/hq-outbounds 及 HQOutbound / HQOutboundItem Schema
+#             关联字段返回方式采用方案 A（内嵌门店名称和物料信息）；
+#             x-status: pending → confirmed

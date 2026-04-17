@@ -1,61 +1,37 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { MarketingKPIRow } from "./MarketingKPIRow";
 import { Plus, Pencil, Power } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { CouponDrawer } from "./CouponDrawer";
-import type { Tables } from "@/integrations/supabase/types";
-
-type Coupon = Tables<"coupons">;
+import { useCoupons, useUpdateCouponStatus, type CouponItem } from "@/hooks/use-marketing";
 
 const typeLabels: Record<string, string> = { fixed: "满减", discount: "折扣", freebie: "赠品" };
 
 export function CouponTemplates() {
-  const queryClient = useQueryClient();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [editing, setEditing] = useState<Coupon | null>(null);
+  const [editing, setEditing] = useState<CouponItem | null>(null);
 
-  const { data: coupons = [] } = useQuery({
-    queryKey: ["coupons"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("coupons").select("*").order("created_at", { ascending: false });
-      if (error) throw error;
-      return data as Coupon[];
-    },
-  });
+  const { data: couponsData } = useCoupons();
+  const coupons = couponsData?.items ?? [];
 
-  const { data: userCoupons = [] } = useQuery({
-    queryKey: ["user_coupons_stats"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("user_coupons").select("id, status");
-      if (error) throw error;
-      return data;
-    },
-  });
+  const toggleMutation = useUpdateCouponStatus();
 
-  const totalIssued = userCoupons.length;
-  const usedCount = userCoupons.filter((c) => c.status === "used").length;
-  const redemptionRate = totalIssued > 0 ? Math.round((usedCount / totalIssued) * 100) : 0;
-
-  const toggleMutation = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const newStatus = status === "active" ? "inactive" : "active";
-      const { error } = await supabase.from("coupons").update({ status: newStatus }).eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["coupons"] }),
-  });
+  const handleToggle = (c: CouponItem) => {
+    const newStatus = c.status === "active" ? "inactive" : "active";
+    toggleMutation.mutate(
+      { id: c.id, status: newStatus },
+      { onError: (e) => toast({ title: "操作失败", description: e.message, variant: "destructive" }) }
+    );
+  };
 
   const openCreate = () => {
     setEditing(null);
     setDrawerOpen(true);
   };
 
-  const openEdit = (c: Coupon) => {
+  const openEdit = (c: CouponItem) => {
     setEditing(c);
     setDrawerOpen(true);
   };
@@ -92,8 +68,8 @@ export function CouponTemplates() {
                 <TableCell className="numeric">
                   {c.type === "discount" ? `${c.value}折` : `¥${c.value}`}
                 </TableCell>
-                <TableCell className="numeric">¥{c.min_order ?? 0}</TableCell>
-                <TableCell className="numeric">{c.valid_days}天</TableCell>
+                <TableCell className="numeric">¥{c.minOrder ?? 0}</TableCell>
+                <TableCell className="numeric">{c.validDays}天</TableCell>
                 <TableCell>
                   <Badge variant={c.status === "active" ? "default" : "secondary"} className="text-xs">
                     {c.status === "active" ? "活跃" : "停用"}
@@ -103,7 +79,13 @@ export function CouponTemplates() {
                   <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(c)}>
                     <Pencil className="w-3.5 h-3.5" />
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleMutation.mutate({ id: c.id, status: c.status ?? "active" })}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={() => handleToggle(c)}
+                    disabled={toggleMutation.isPending}
+                  >
                     <Power className="w-3.5 h-3.5" />
                   </Button>
                 </TableCell>

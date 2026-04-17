@@ -1,6 +1,4 @@
 import { useState, useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,64 +9,50 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "@/hooks/use-toast";
-import type { Tables } from "@/integrations/supabase/types";
-
-type Coupon = Tables<"coupons">;
+import { useQuery } from "@tanstack/react-query";
+import request from "@/lib/request";
+import { useStores } from "@/hooks/use-stores";
+import {
+  useCreateCoupon,
+  useUpdateCoupon,
+  type CouponItem,
+  type CreateCouponPayload,
+} from "@/hooks/use-marketing";
 
 interface CouponDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  editing?: Coupon | null;
+  editing?: CouponItem | null;
 }
 
 type ValidityMode = "days" | "range";
-type ScopeMode = "all" | "include" | "exclude";
 
 export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps) {
-  const queryClient = useQueryClient();
-
-  // Basic fields
   const [name, setName] = useState("");
-  const [type, setType] = useState<string>("fixed");
+  const [type, setType] = useState("fixed");
   const [value, setValue] = useState("");
   const [minOrder, setMinOrder] = useState("");
-
-  // Validity
   const [validityMode, setValidityMode] = useState<ValidityMode>("days");
   const [validDays, setValidDays] = useState("7");
   const [dateStart, setDateStart] = useState("");
   const [dateEnd, setDateEnd] = useState("");
-
-  // Inventory
   const [totalQuota, setTotalQuota] = useState("");
   const [perUserLimit, setPerUserLimit] = useState("1");
-
-  // Stacking
   const [allowStacking, setAllowStacking] = useState(false);
-
-  // Store scope
   const [storeScope, setStoreScope] = useState<"all" | "specific">("all");
   const [selectedStoreIds, setSelectedStoreIds] = useState<string[]>([]);
-
-  // SKU scope
-  const [skuScope, setSkuScope] = useState<ScopeMode>("all");
+  const [skuScope, setSkuScope] = useState<"all" | "include" | "exclude">("all");
   const [selectedSkuIds, setSelectedSkuIds] = useState<string[]>([]);
 
-  const { data: stores = [] } = useQuery({
-    queryKey: ["stores_list"],
-    queryFn: async () => {
-      const { data } = await supabase.from("stores").select("id, name").order("name");
-      return data ?? [];
-    },
+  const { stores } = useStores();
+
+  const { data: products = [] } = useQuery<{ id: string; name: string }[]>({
+    queryKey: ["supply", "products"],
+    queryFn: () => request.get("/supply/products"),
   });
 
-  const { data: products = [] } = useQuery({
-    queryKey: ["products_list"],
-    queryFn: async () => {
-      const { data } = await supabase.from("sku_products").select("id, name").eq("is_active", true).order("name");
-      return data ?? [];
-    },
-  });
+  const createMutation = useCreateCoupon();
+  const updateMutation = useUpdateCoupon();
 
   useEffect(() => {
     if (open) {
@@ -76,61 +60,64 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
         setName(editing.name);
         setType(editing.type);
         setValue(String(editing.value));
-        setMinOrder(String(editing.min_order ?? ""));
-        setValidDays(String(editing.valid_days ?? 7));
-        setTotalQuota(String(editing.total_quota ?? ""));
-        setValidityMode("days");
-        setPerUserLimit("1");
-        setAllowStacking(false);
-        setStoreScope("all");
-        setSelectedStoreIds([]);
-        setSkuScope("all");
-        setSelectedSkuIds([]);
+        setMinOrder(String(editing.minOrder ?? ""));
+        setValidDays(String(editing.validDays ?? 7));
+        setTotalQuota(String(editing.totalQuota ?? ""));
+        setValidityMode((editing.validityMode as ValidityMode) ?? "days");
+        setDateStart(editing.validityDateStart?.slice(0, 10) ?? "");
+        setDateEnd(editing.validityDateEnd?.slice(0, 10) ?? "");
+        setPerUserLimit(String(editing.perUserLimit ?? 1));
+        setAllowStacking(editing.allowStacking ?? false);
+        setStoreScope((editing.storeScope as "all" | "specific") ?? "all");
+        setSelectedStoreIds(editing.storeIds ?? []);
+        setSkuScope((editing.skuScope as "all" | "include" | "exclude") ?? "all");
+        setSelectedSkuIds(editing.skuIds ?? []);
       } else {
-        setName("");
-        setType("fixed");
-        setValue("");
-        setMinOrder("");
-        setValidDays("7");
-        setDateStart("");
-        setDateEnd("");
-        setTotalQuota("");
-        setPerUserLimit("1");
-        setAllowStacking(false);
-        setStoreScope("all");
-        setSelectedStoreIds([]);
-        setSkuScope("all");
-        setSelectedSkuIds([]);
+        setName(""); setType("fixed"); setValue(""); setMinOrder("");
+        setValidDays("7"); setDateStart(""); setDateEnd("");
+        setTotalQuota(""); setPerUserLimit("1"); setAllowStacking(false);
+        setStoreScope("all"); setSelectedStoreIds([]);
+        setSkuScope("all"); setSelectedSkuIds([]);
         setValidityMode("days");
       }
     }
   }, [open, editing]);
 
-  const upsertMutation = useMutation({
-    mutationFn: async () => {
-      const payload: Partial<Coupon> = {
-        name,
-        type: type as any,
-        value: Number(value),
-        min_order: minOrder ? Number(minOrder) : 0,
-        valid_days: validityMode === "days" ? Number(validDays) : null,
-        total_quota: totalQuota ? Number(totalQuota) : null,
-      };
-      if (editing) {
-        const { error } = await supabase.from("coupons").update(payload).eq("id", editing.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from("coupons").insert(payload as any);
-        if (error) throw error;
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["coupons"] });
-      onOpenChange(false);
-      toast({ title: editing ? "券模板已更新" : "券模板已创建" });
-    },
-    onError: (e) => toast({ title: "操作失败", description: e.message, variant: "destructive" }),
+  const buildPayload = (): CreateCouponPayload => ({
+    name,
+    type,
+    value: Number(value),
+    minOrder: minOrder ? Number(minOrder) : 0,
+    validityMode,
+    validDays: validityMode === "days" ? Number(validDays) : null,
+    validityDateStart: validityMode === "range" && dateStart ? new Date(dateStart).toISOString() : null,
+    validityDateEnd: validityMode === "range" && dateEnd ? new Date(dateEnd).toISOString() : null,
+    totalQuota: totalQuota ? Number(totalQuota) : null,
+    perUserLimit: Number(perUserLimit),
+    allowStacking,
+    storeScope,
+    storeIds: storeScope === "specific" ? selectedStoreIds : [],
+    skuScope,
+    skuIds: skuScope !== "all" ? selectedSkuIds : [],
   });
+
+  const handleSubmit = () => {
+    const payload = buildPayload();
+    if (editing) {
+      updateMutation.mutate(
+        { id: editing.id, payload },
+        {
+          onSuccess: () => { onOpenChange(false); toast({ title: "券模板已更新" }); },
+          onError: (e) => toast({ title: "操作失败", description: e.message, variant: "destructive" }),
+        }
+      );
+    } else {
+      createMutation.mutate(payload, {
+        onSuccess: () => { onOpenChange(false); toast({ title: "券模板已创建" }); },
+        onError: (e) => toast({ title: "操作失败", description: e.message, variant: "destructive" }),
+      });
+    }
+  };
 
   const toggleStore = (id: string) => {
     setSelectedStoreIds((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
@@ -139,6 +126,8 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
   const toggleSku = (id: string) => {
     setSelectedSkuIds((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
   };
+
+  const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -178,11 +167,9 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
             {/* ── 适用范围 ── */}
             <section className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">适用范围</h3>
-
-              {/* Store scope */}
               <div>
                 <Label className="text-xs">门店限制</Label>
-                <Select value={storeScope} onValueChange={(v) => setStoreScope(v as any)}>
+                <Select value={storeScope} onValueChange={(v) => setStoreScope(v as "all" | "specific")}>
                   <SelectTrigger className="mt-1 h-9 text-sm bg-background"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">全场可用</SelectItem>
@@ -203,10 +190,9 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
 
               <Separator className="bg-border/50" />
 
-              {/* SKU scope */}
               <div>
                 <Label className="text-xs">商品限制</Label>
-                <Select value={skuScope} onValueChange={(v) => setSkuScope(v as ScopeMode)}>
+                <Select value={skuScope} onValueChange={(v) => setSkuScope(v as "all" | "include" | "exclude")}>
                   <SelectTrigger className="mt-1 h-9 text-sm bg-background"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">全场通用</SelectItem>
@@ -230,12 +216,10 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
             {/* ── 使用规则 ── */}
             <section className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">使用规则</h3>
-
               <div>
                 <Label className="text-xs">最低消费额 (¥)</Label>
                 <Input className="mt-1 h-9 text-sm bg-background" type="number" value={minOrder} onChange={(e) => setMinOrder(e.target.value)} placeholder="0 表示无门槛" />
               </div>
-
               <div className="flex items-center justify-between">
                 <Label className="text-xs">允许与活动叠加</Label>
                 <Switch checked={allowStacking} onCheckedChange={setAllowStacking} />
@@ -243,7 +227,6 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
 
               <Separator className="bg-border/50" />
 
-              {/* Validity */}
               <div>
                 <Label className="text-xs">有效期模式</Label>
                 <Select value={validityMode} onValueChange={(v) => setValidityMode(v as ValidityMode)}>
@@ -274,7 +257,6 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
 
               <Separator className="bg-border/50" />
 
-              {/* Inventory */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label className="text-xs">发行总量</Label>
@@ -290,8 +272,8 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
         </ScrollArea>
 
         <div className="p-4 border-t border-border">
-          <Button className="w-full" onClick={() => upsertMutation.mutate()} disabled={!name || !value || upsertMutation.isPending}>
-            {upsertMutation.isPending ? "提交中..." : editing ? "保存修改" : "创建券模板"}
+          <Button className="w-full" onClick={handleSubmit} disabled={!name || !value || isPending}>
+            {isPending ? "提交中..." : editing ? "保存修改" : "创建券模板"}
           </Button>
         </div>
       </SheetContent>

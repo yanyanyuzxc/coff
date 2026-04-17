@@ -1,6 +1,6 @@
 import { ArrowDownLeft, ArrowUpRight, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useFinanceSummary } from "@/hooks/use-finance";
+import { useCashflowData } from "@/hooks/use-finance";
 
 interface FlowItemProps {
   label: string;
@@ -50,27 +50,18 @@ function FlowItem({ label, value, type, percentage }: FlowItemProps) {
 }
 
 export function FundFlowPanel() {
-  const { data, loading } = useFinanceSummary();
+  const { data, loading } = useCashflowData();
 
-  // 计算各项
-  const orderRevenue = data.totalRevenue;
-  const materialCost = data.materialCost;
-  const storeShare = data.pendingSettlement; // 门店分成
-  const shippingCost = orderRevenue * 0.03; // 运费约3%
-  const apiCost = orderRevenue * 0.01; // API调用费约1%
-  const couponCost = data.couponCost;
+  const grossProfit = data?.grossProfit ?? 0;
+  const grossMarginPct = data ? (data.grossMargin * 100).toFixed(1) : "--";
 
-  const totalExpense = materialCost + storeShare + shippingCost + apiCost + couponCost;
-  const grossProfit = orderRevenue - totalExpense;
-
-  const flowItems = [
-    { label: "订单应收", value: orderRevenue, type: "income" as const, percentage: 100 },
-    { label: "物料成本", value: -materialCost, type: "expense" as const, percentage: (materialCost / orderRevenue) * 100 },
-    { label: "门店分成", value: -storeShare, type: "expense" as const, percentage: (storeShare / orderRevenue) * 100 },
-    { label: "运费", value: -shippingCost, type: "expense" as const, percentage: (shippingCost / orderRevenue) * 100 },
-    { label: "API调用费", value: -apiCost, type: "expense" as const, percentage: (apiCost / orderRevenue) * 100 },
-    { label: "投券成本", value: -couponCost, type: "expense" as const, percentage: (couponCost / orderRevenue) * 100 },
-  ];
+  const flowItems =
+    data?.items.map((item) => ({
+      label: item.itemName,
+      value: item.amount,
+      type: item.type === "income" ? "income" : "expense",
+      percentage: item.percentage,
+    })) ?? [];
 
   return (
     <div className="bg-card border border-secondary rounded-lg p-3 h-full flex flex-col">
@@ -120,7 +111,7 @@ export function FundFlowPanel() {
           </span>
         </div>
         <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
-          <span>毛利率 <span className="font-mono text-foreground">{loading ? "--" : `${((grossProfit / orderRevenue) * 100).toFixed(1)}%`}</span></span>
+          <span>毛利率 <span className="font-mono text-foreground">{loading ? "--" : `${grossMarginPct}%`}</span></span>
         </div>
       </div>
     </div>

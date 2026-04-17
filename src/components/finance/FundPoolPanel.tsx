@@ -1,13 +1,12 @@
 import { Vault } from "lucide-react";
-import { useFinanceSummary } from "@/hooks/use-finance";
+import { useFundPool } from "@/hooks/use-finance";
 import { cn } from "@/lib/utils";
 
 export function FundPoolPanel() {
-  const { data, loading } = useFinanceSummary();
+  const { data, loading } = useFundPool();
 
-  // 沉淀资金 = 总营收 - 已支付给门店的 - 已支付物料等
-  // 这里用简化计算：总营收的一部分作为沉淀
-  const fundPool = data.totalRevenue * 0.15; // 约15%作为沉淀资金
+  const fundPool = data?.fundPoolAmount ?? 0;
+  const fundPoolRatePct = data ? (data.fundPoolRate * 100).toFixed(0) : "0";
 
   const formatValue = (value: number) => {
     if (value >= 10000) {
@@ -40,7 +39,7 @@ export function FundPoolPanel() {
       {/* 底部提示 */}
       <div className="flex-shrink-0 pt-2 border-t border-[#222]">
         <div className="text-xs text-muted-foreground text-center">
-          占营收 <span className="text-foreground font-mono">15%</span>
+          占营收 <span className="text-foreground font-mono">{fundPoolRatePct}%</span>
         </div>
       </div>
     </div>

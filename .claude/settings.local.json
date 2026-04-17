@@ -6,7 +6,15 @@
       "Bash(python3 -c ' *)",
       "Bash(bun run *)",
       "Bash(bunx tsc *)",
-      "Bash(npx tsc *)"
+      "Bash(npx tsc *)",
+      "Bash(python3 *)",
+      "Bash(powershell *)",
+      "Skill(update-config)",
+      "Bash(python -c ' *)",
+      "Bash(grep -v \"^D:\\\\\\\\\")",
+      "Bash(npx eslint *)",
+      "Bash(python *)",
+      "Bash(git diff *)"
     ]
   }
 }
