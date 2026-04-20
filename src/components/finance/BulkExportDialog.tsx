@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Download, Loader2, CalendarDays } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -14,8 +13,8 @@ import {
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import * as XLSX from "xlsx";
-import { useQuery } from "@tanstack/react-query";
+import request from "@/lib/request";
+import { useStores } from "@/hooks/use-stores";
 
 export function BulkExportDialog() {
   const [open, setOpen] = useState(false);
@@ -26,65 +25,31 @@ export function BulkExportDialog() {
   const [selectedStore, setSelectedStore] = useState("all");
   const [exporting, setExporting] = useState(false);
 
-  const { data: stores = [] } = useQuery({
-    queryKey: ["stores-list-export"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("stores")
-        .select("id, name")
-        .eq("status", "active")
-        .order("name");
-      return data || [];
-    },
-    enabled: open,
-  });
+  const { activeStores: stores } = useStores();
 
   const handleExport = async () => {
     setExporting(true);
     try {
-      let query = supabase
-        .from("orders")
-        .select("*, stores!inner(name), coupons(name)")
-        .order("created_at", { ascending: false });
+      const params: Record<string, string> = {};
+      if (dateFrom) params.startDate = format(dateFrom, "yyyy-MM-dd");
+      if (dateTo) params.endDate = format(dateTo, "yyyy-MM-dd");
+      if (selectedStore !== "all") params.storeId = selectedStore;
 
-      if (dateFrom) query = query.gte("created_at", dateFrom.toISOString());
-      if (dateTo) {
-        const end = new Date(dateTo);
-        end.setHours(23, 59, 59, 999);
-        query = query.lte("created_at", end.toISOString());
-      }
-      if (selectedStore !== "all") query = query.eq("store_id", selectedStore);
-
-      const { data, error } = await query;
-      if (error) throw error;
-
-      const rows = (data || []).map((o: any) => {
-        const couponDiscount = Number(o.coupon_discount || 0);
-        const totalAmount = Number(o.total_amount);
-        return {
-          "订单号": o.order_no,
-          "门店": (o.stores as any)?.name || "-",
-          "下单时间": format(new Date(o.created_at), "yyyy-MM-dd HH:mm:ss"),
-          "商品总额": totalAmount.toFixed(2),
-          "优惠券名称": (o.coupons as any)?.name || "-",
-          "券抵扣金额": couponDiscount.toFixed(2),
-          "实付金额": (totalAmount - couponDiscount).toFixed(2),
-          "平台费(5%)": (totalAmount * 0.05).toFixed(2),
-          "门店应结": (totalAmount - couponDiscount * 0.5 - totalAmount * 0.05).toFixed(2),
-          "订单状态": o.status,
-          "客户姓名": o.customer_name || "-",
-          "客户电话": o.customer_phone || "-",
-          "备注": o.notes || "-",
-        };
+      const blob = await request.get<Blob>("/orders/export", {
+        params,
+        responseType: "blob",
       });
 
-      const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.json_to_sheet(rows);
-      XLSX.utils.book_append_sheet(wb, ws, "全量订单明细");
-      XLSX.writeFile(wb, `全量订单对账_${format(new Date(), "yyyyMMdd")}.xlsx`);
-      toast.success(`成功导出 ${rows.length} 条订单`);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `全量订单对账_${format(new Date(), "yyyyMMdd")}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      toast.success("导出成功");
       setOpen(false);
-    } catch (e) {
+    } catch {
       toast.error("导出失败");
     } finally {
       setExporting(false);
@@ -160,7 +125,7 @@ export function BulkExportDialog() {
               >
                 全部门店
               </button>
-              {stores.map((s: any) => (
+              {stores.map((s) => (
                 <button
                   key={s.id}
                   onClick={() => setSelectedStore(s.id)}

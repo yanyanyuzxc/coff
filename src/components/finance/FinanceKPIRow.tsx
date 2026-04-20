@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { DollarSign, TrendingUp, TrendingDown, Package, Percent, CreditCard, Ticket, Coffee } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useFinanceSummary } from "@/hooks/use-finance";
+import { useFinanceSummary, usePayables } from "@/hooks/use-finance";
 
 interface KPIItemProps {
   title: string;
@@ -79,13 +79,28 @@ function GrossMarginCard({ value, loading }: { value: number; loading: boolean }
   );
 }
 
+const COST_COLORS: Record<string, string> = {
+  物料: "bg-orange-500",
+  结算: "bg-blue-500",
+  券: "bg-purple-500",
+};
+
+function getCostColor(category: string, index: number): string {
+  for (const [key, color] of Object.entries(COST_COLORS)) {
+    if (category.includes(key)) return color;
+  }
+  const fallbacks = ["bg-orange-500", "bg-blue-500", "bg-purple-500", "bg-teal-500"];
+  return fallbacks[index % fallbacks.length];
+}
+
 function CostBreakdownMini() {
-  const items = [
-    { name: "物料", value: 60, color: "bg-orange-500" },
-    { name: "结算", value: 25, color: "bg-blue-500" },
-    { name: "券", value: 15, color: "bg-purple-500" },
-  ];
-  
+  const { data, loading } = usePayables();
+  const items = data?.items.slice(0, 3).map((item, i) => ({
+    name: item.category,
+    value: Math.round(item.percentage),
+    color: getCostColor(item.category, i),
+  })) ?? [];
+
   return (
     <div
       className={cn(
@@ -98,20 +113,24 @@ function CostBreakdownMini() {
         <Package className="w-3.5 h-3.5 text-[#9CA3AF]" />
       </div>
       <div className="flex gap-4">
-        {items.map((item) => (
-          <div key={item.name} className="flex-1 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-[#9CA3AF]">{item.name}</span>
-              <span className="font-mono text-xs font-bold text-white tabular-nums">{item.value}%</span>
+        {loading ? (
+          <span className="text-xs text-[#9CA3AF]">加载中...</span>
+        ) : (
+          items.map((item) => (
+            <div key={item.name} className="flex-1 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-[#9CA3AF] truncate">{item.name}</span>
+                <span className="font-mono text-xs font-bold text-white tabular-nums">{item.value}%</span>
+              </div>
+              <div className="h-1.5 bg-[#333333] rounded-full overflow-hidden">
+                <div
+                  className={cn("h-full rounded-full transition-all duration-500", item.color)}
+                  style={{ width: `${item.value}%` }}
+                />
+              </div>
             </div>
-            <div className="h-1.5 bg-[#333333] rounded-full overflow-hidden">
-              <div 
-                className={cn("h-full rounded-full transition-all duration-500", item.color)}
-                style={{ width: `${item.value}%` }}
-              />
-            </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { toast } from "sonner";
 import { BulkExportDialog } from "./BulkExportDialog";
+import request from "@/lib/request";
 
 const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
   pending: { label: "待结算", color: "text-orange-400", bg: "bg-orange-400/10" },
@@ -49,8 +50,28 @@ export function SettlementStream() {
     return `¥${value.toLocaleString()}`;
   };
 
-  const handleExport = () => {
-    toast.info("导出功能开发中...");
+  const handleExport = async () => {
+    try {
+      const params: Record<string, string> = {};
+      if (periodStart) params.periodStart = periodStart;
+      if (periodEnd) params.periodEnd = periodEnd;
+      if (statusFilter !== "all") params.status = statusFilter;
+
+      const blob = await request.get<Blob>("/finance/settlements/export", {
+        params,
+        responseType: "blob",
+      });
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `结算明细_${format(new Date(), "yyyyMMdd")}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("导出成功");
+    } catch {
+      toast.error("导出失败");
+    }
   };
 
   const handleConfirmSettlement = async (id: string) => {

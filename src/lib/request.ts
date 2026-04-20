@@ -27,7 +27,7 @@ request.interceptors.response.use(
   (response) => {
     const payload = response.data
     // Blob 响应（文件下载），直接返回，不走 ApiResponse 解包
-    if (payload instanceof Blob) {
+    if (response.config.responseType === 'blob') {
       return payload
     }
     // 后端用 HTTP 200 + body.code >= 400 表示业务错误时，主动抛出

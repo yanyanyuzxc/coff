@@ -18,7 +18,7 @@
 | 门店管理 | `/merchants` | Supabase + Mock | ✅ 已完成 | 对接 `/stores/*`（列表/创建/更新/删除/状态/概览/日汇总/账号/日志）、`/join-applications/*`（列表/邀请/审批）；`StoreData` 字段已从 snake_case 迁移到 camelCase |
 | 用户中心 | `/users` | 全 Mock | ✅ 已完成 | 对接 `/users/overview`、`/users/segments`、`/users/insights`、`/users/repurchase-trend`、`/users/segments/{id}/coupons`、POST `/users/segments/{id}/send-coupon`、`/reviews/stats`、`/reviews`；Supabase realtime 替换为 TanStack Query |
 | 营销中心 | `/marketing` | 全 Mock | ✅ 已完成 | 对接 `/marketing/overview`、`/marketing/analytics/campaigns`、`/marketing/analytics/coupons`、`/coupons/*`（列表/创建/更新/状态）、`/campaigns/*`（列表/创建/状态）、`/campaigns/audience-estimate`、`GET /users/coupons?phone=`（用户手机号反查） |
-| 财务中心 | `/finance` | Mock fallback | ✅ 已完成 | 对接 `/finance/summary`、`/finance/cashflow`、`/finance/operation-trend`、`/finance/fund-pool`、`/finance/payables`、`/finance/settlements`、`POST /finance/settlements/{id}/confirm`；Supabase 全部移除 |
+| 财务中心 | `/finance` | Mock fallback | ✅ 已完成 | 对接 `/finance/summary`、`/finance/cashflow`、`/finance/operation-trend`、`/finance/fund-pool`、`/finance/payables`、`/finance/settlements`、`POST /finance/settlements/{id}/confirm`、`GET /finance/settlements/export`（Blob下载）、`GET /orders/export`（Blob下载）；Supabase 全部移除，前端 xlsx 生成替换为服务端导出；成本构成从 usePayables 实时获取 |
 | 订单中心 | `/orders` | 全 Mock | ✅ 已完成 | 对接 `GET /orders`（分页列表）、`GET /orders/summary`（汇总栏聚合统计）、`GET /orders/export`（服务端导出，替换前端 xlsx 生成） |
 | 供应链总览 | `/supply` | 全 Mock | ✅ 已完成 | 纯静态导航卡片，无动态数据，无需 API 对接 |
 | 供应链 - Dashboard | `/supply/dashboard` | 全 Mock | ✅ 已完成 | 对接 `GET /supply/dos-snapshot`，移除 4 张 Supabase 表查询及前端 DoS 计算，dos 状态由前端阈值重新映射确保一致性 |
