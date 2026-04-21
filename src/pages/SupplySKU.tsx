@@ -512,6 +512,9 @@ function MaterialDialog({ material }: { material?: Material }) {
     const mainEng = MAIN_LABEL_TO_ENG[mainCategory] ?? mainCategory;
     const subEng = SUB_LABEL_TO_ENG[subCategory] ?? subCategory;
 
+    // Map Chinese UI label back to backend English value
+    const supplyModeEng = supplyMode === "直供" ? "direct" : "hq";
+
     const payload: Parameters<typeof createMutation.mutate>[0] = {
       name: name.trim(),
       mainCategory: mainEng,
@@ -520,7 +523,7 @@ function MaterialDialog({ material }: { material?: Material }) {
       unitPurchase: unitPurchase.trim(),
       unitUsage: unitUsage.trim(),
       conversionRate: rateVal,
-      supplyMode,
+      supplyMode: supplyModeEng,
     };
 
     if (isDirect) {

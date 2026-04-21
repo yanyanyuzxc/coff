@@ -75,8 +75,9 @@ function DashboardTab() {
 
       <Card className="bg-[#121212] border-[#333]">
         <CardContent className="p-0">
+          <div className="max-h-[calc(100vh-260px)] overflow-y-auto">
           <table className="w-full text-sm">
-            <thead>
+            <thead className="sticky top-0 bg-[#121212] z-10">
               <tr className="border-b border-[#333] text-muted-foreground text-xs">
                 <th className="text-left p-3">门店</th>
                 <th className="text-left p-3">瓶颈物料</th>
@@ -115,6 +116,7 @@ function DashboardTab() {
               ))}
             </tbody>
           </table>
+          </div>
         </CardContent>
       </Card>
 
@@ -295,6 +297,9 @@ function StrategyTab() {
             <Button onClick={handleApply} disabled={batchApplyMutation.isPending} className="w-full">
               {batchApplyMutation.isPending ? "应用中..." : `一键应用到 ${selectedStoreIds.size} 家门店`}
             </Button>
+            <p className="text-xs text-muted-foreground/60 text-center">
+              MPU / 满载容量 由后端物料配置维护，如需调整请联系系统管理员
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -500,7 +505,7 @@ function MerchantRequestsTab() {
         requestId: req.id,
         items: items.map((item) => ({
           materialId: item.materialId,
-          approvedQty: getApprovedQty(req.id, item.materialId, item.approvedQty ?? 0),
+          approvedQty: getApprovedQty(req.id, item.materialId, item.approvedQty ?? item.requestQty),
         })),
       },
       {
@@ -535,7 +540,7 @@ function MerchantRequestsTab() {
         </Button>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2 max-h-[calc(100vh-220px)] overflow-y-auto pr-1">
         {filteredRequests.map((req) => {
           const isExpanded = expandedId === req.id;
           const expandedDetail = isExpanded ? detail : undefined;
@@ -545,7 +550,12 @@ function MerchantRequestsTab() {
                 <Package className="w-4 h-4 text-muted-foreground" />
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-foreground text-sm">{req.id}</span>
+                    <span
+                      className="font-mono text-foreground text-sm"
+                      title={req.id}
+                    >
+                      {/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(req.id) ? req.id.slice(0, 8) + "…" : req.id}
+                    </span>
                     <span className="text-foreground text-sm font-medium">{req.storeName}</span>
                     {expandedDetail?.logisticsNo && <span className="text-xs text-muted-foreground">物流: {expandedDetail.logisticsNo}</span>}
                   </div>
@@ -592,7 +602,7 @@ function MerchantRequestsTab() {
                       </thead>
                       <tbody>
                         {expandedDetail.items.map((item) => {
-                          const editVal = getApprovedQty(req.id, item.materialId, item.approvedQty ?? 0);
+                          const editVal = getApprovedQty(req.id, item.materialId, item.approvedQty ?? item.requestQty);
                           return (
                             <tr key={item.materialId} className="border-b border-[#222]">
                               <td className="p-3 text-foreground">{item.materialName}</td>
@@ -731,8 +741,9 @@ function AuditTab() {
                   <th className="text-right p-3">系统理论值</th>
                   <th className="text-right p-3">实测值 (输入)</th>
                   <th className="text-right p-3">差异</th>
-                  <th className="text-right p-3">允许损耗</th>
+                  <th className="text-right p-3">允许损耗<br /><span className="font-normal opacity-60">理论×2%</span></th>
                   <th className="text-right p-3">超额损耗</th>
+                  <th className="text-right p-3 text-red-400">需赔偿量<br /><span className="font-normal opacity-60 text-muted-foreground">差量 − 允许损耗</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -760,9 +771,16 @@ function AuditTab() {
                       <td className={`p-3 text-right font-mono font-bold ${diff === null ? "text-muted-foreground" : diff < 0 ? "text-red-400" : diff > 0 ? "text-green-400" : "text-muted-foreground"}`}>
                         {diff === null ? "—" : `${diff >= 0 ? "+" : ""}${diff.toLocaleString()}`}
                       </td>
-                      <td className="p-3 text-right font-mono text-muted-foreground">{item.allowedLoss.toFixed(1)}</td>
+                      <td className={`p-3 text-right font-mono text-muted-foreground`}>{item.allowedLoss.toFixed(1)}</td>
                       <td className={`p-3 text-right font-mono font-bold ${excessLoss > 0 ? "text-red-400" : "text-muted-foreground"}`}>
                         {excessLoss > 0 ? `-${excessLoss.toFixed(1)}` : "0"}
+                      </td>
+                      <td className={`p-3 text-right font-mono font-bold ${excessLoss > 0 ? "text-red-400 bg-red-500/5" : "text-muted-foreground"}`}>
+                        {excessLoss > 0 ? (
+                          <span title={`超额损耗 ${excessLoss.toFixed(1)} ${item.unitUsage} 需赔偿`}>
+                            {excessLoss.toFixed(1)} {item.unitUsage}
+                          </span>
+                        ) : "—"}
                       </td>
                     </tr>
                   );

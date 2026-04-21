@@ -15,8 +15,13 @@ import { useProductBom, useAddBomItems, useUpdateBomItem, useDeleteBomItem } fro
  * 打包物严禁出现在配方选择列表中
  */
 const isBomEligible = (m: Material): boolean => {
-  if (m.mainCategory === "食材") return true;
-  if (m.mainCategory === "包材" && m.subCategory === "杯具") return true;
+  // Backend returns English category keys (food/package, bean/dairy/syrup/cup/packaging…)
+  const mainEng = m.mainCategory;
+  const subEng = m.subCategory;
+  // Food-category materials are all eligible
+  if (["food", "bean", "dairy", "syrup", "食材"].includes(mainEng)) return true;
+  // Packaging: only cups are eligible; bags/straws are handled by backend packing logic
+  if (["package", "包材"].includes(mainEng) && ["cup", "杯具"].includes(subEng)) return true;
   return false;
 };
 

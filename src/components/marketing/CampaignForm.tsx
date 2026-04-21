@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { AudienceFilter, defaultAudienceConfig, type AudienceConfig } from "./AudienceFilter";
 import { toast } from "@/hooks/use-toast";
 import { useCoupons, useCreateCampaign, type CreateCampaignPayload } from "@/hooks/use-marketing";
@@ -14,6 +15,13 @@ import { parseAudienceConfig } from "./audience-config";
 const segmentLabels: Record<string, string> = {
   new: "新用户", active: "活跃老客", sleeping: "沉睡用户", lost: "流失用户", all: "全部用户",
 };
+
+type TriggerType = "immediate" | "scheduled" | "behavior";
+const triggerOptions: { value: TriggerType; label: string; desc: string }[] = [
+  { value: "immediate", label: "立即手动发放", desc: "创建后立即触发，手动执行" },
+  { value: "scheduled", label: "定时自动发放", desc: "按设定的开始时间自动触发" },
+  { value: "behavior", label: "特定行为触发", desc: "如用户注册、差评补偿等事件" },
+];
 
 interface CampaignFormProps {
   open: boolean;
@@ -37,6 +45,7 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
     startAt: "",
     endAt: "",
   });
+  const [triggerType, setTriggerType] = useState<TriggerType>("immediate");
   const [audience, setAudience] = useState<AudienceConfig>(defaultAudienceConfig);
 
   useEffect(() => {
@@ -49,6 +58,7 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
         startAt: editing?.startAt?.slice(0, 16) ?? "",
         endAt: editing?.endAt?.slice(0, 16) ?? "",
       });
+      setTriggerType("immediate");
       setAudience(defaultAudienceConfig);
     }
   }, [open, editing]);
@@ -134,7 +144,27 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
 
             <Separator className="bg-border/50" />
 
-            {/* ── 用户画像筛选器 ── */}
+            {/* ── 触发机制 ── */}
+            <section className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">触发机制</h3>
+              <RadioGroup value={triggerType} onValueChange={(v) => setTriggerType(v as TriggerType)} className="space-y-2">
+                {triggerOptions.map((opt) => (
+                  <label
+                    key={opt.value}
+                    className={`flex items-start gap-3 rounded-md border px-3 py-2.5 cursor-pointer transition-all
+                      ${triggerType === opt.value ? "border-primary bg-primary/10" : "border-border bg-background hover:border-primary/40"}`}
+                  >
+                    <RadioGroupItem value={opt.value} className="mt-0.5 shrink-0" />
+                    <div>
+                      <span className="text-sm font-medium">{opt.label}</span>
+                      <p className="text-xs text-muted-foreground mt-0.5">{opt.desc}</p>
+                    </div>
+                  </label>
+                ))}
+              </RadioGroup>
+            </section>
+
+            <Separator className="bg-border/50" />
             <AudienceFilter value={audience} onChange={setAudience} />
           </div>
         </ScrollArea>

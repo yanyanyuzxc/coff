@@ -62,7 +62,7 @@ export interface StoreMapItem {
   loadLevel: string
   currentOrderCount: number
   orderCapacity: number
-  todayOrderCount?: number // 今日累计出单，API 待补充
+  todayOrderCount?: number
   city?: string // 前端推断，API 未返回
 }
 
@@ -90,7 +90,7 @@ export function useStoreMap() {
 
 export interface AlertItem {
   id: string
-  type: "order" | "supply"
+  type: "order" | "supply" | "system" | "reputation"
   title: string
   detail: string
   triggeredAt: string

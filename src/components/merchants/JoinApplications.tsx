@@ -181,17 +181,21 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
               {reviewApp.store_front_photo && (
                 <div>
                   <p className="text-xs text-muted-foreground mb-1">门头照</p>
-                  <div className="w-full h-40 bg-muted/30 rounded-md flex items-center justify-center text-muted-foreground text-sm border border-border/50">
-                    {reviewApp.store_front_photo}
-                  </div>
+                  <img
+                    src={reviewApp.store_front_photo}
+                    alt="门头照"
+                    className="w-full h-40 object-cover rounded-md border border-border/50"
+                  />
                 </div>
               )}
               {reviewApp.store_interior_photo && (
                 <div>
                   <p className="text-xs text-muted-foreground mb-1">店内照片</p>
-                  <div className="w-full h-40 bg-muted/30 rounded-md flex items-center justify-center text-muted-foreground text-sm border border-border/50">
-                    {reviewApp.store_interior_photo}
-                  </div>
+                  <img
+                    src={reviewApp.store_interior_photo}
+                    alt="店内照片"
+                    className="w-full h-40 object-cover rounded-md border border-border/50"
+                  />
                 </div>
               )}
 

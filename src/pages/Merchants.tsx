@@ -4,8 +4,9 @@ import { StoreBlock } from "@/components/merchants/StoreBlock";
 import { StoreDetailDrawer } from "@/components/merchants/StoreDetailDrawer";
 import { JoinApplications } from "@/components/merchants/JoinApplications";
 import { toast } from "@/hooks/use-toast";
-import { Loader2 } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
 import {
   useStores,
   useCreateStore,
@@ -20,8 +21,17 @@ export default function Merchants() {
   const [selectedStore, setSelectedStore] = useState<StoreData | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("matrix");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const { stores, loading, activeCount, totalCount } = useStores();
+
+  const filteredStores = searchQuery.trim()
+    ? stores.filter(
+        (s) =>
+          s.name.includes(searchQuery) ||
+          s.id.toLowerCase().includes(searchQuery.toLowerCase()),
+      )
+    : stores;
   const createStore = useCreateStore();
   const updateStore = useUpdateStore();
   const updateStoreStatus = useUpdateStoreStatus();
@@ -179,9 +189,18 @@ export default function Merchants() {
         </TabsList>
 
         <TabsContent value="matrix" className="flex-1 mt-4">
+          <div className="relative mb-4 w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+            <Input
+              className="pl-9"
+              placeholder="搜索门店名称或 ID…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
           <div className="grid grid-cols-8 gap-4">
-            <StoreBlock isAddButton onClick={handleAddStore} />
-            {stores.map((store) => (
+            {!searchQuery && <StoreBlock isAddButton onClick={handleAddStore} />}
+            {filteredStores.map((store) => (
               <StoreBlock key={store.id} store={store} onClick={() => handleStoreClick(store)} />
             ))}
           </div>

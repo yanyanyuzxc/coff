@@ -95,11 +95,13 @@ function getCostColor(category: string, index: number): string {
 
 function CostBreakdownMini() {
   const { data, loading } = usePayables();
-  const items = data?.items.slice(0, 3).map((item, i) => ({
-    name: item.category,
-    value: Math.round(item.percentage),
-    color: getCostColor(item.category, i),
-  })) ?? [];
+  const items = data?.items
+    .filter((item) => item.percentage > 0)
+    .map((item, i) => ({
+      name: item.category,
+      value: Math.round(item.percentage),
+      color: getCostColor(item.category, i),
+    })) ?? [];
 
   return (
     <div
@@ -112,12 +114,12 @@ function CostBreakdownMini() {
         <span className="text-xs text-[#9CA3AF]">成本构成</span>
         <Package className="w-3.5 h-3.5 text-[#9CA3AF]" />
       </div>
-      <div className="flex gap-4">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2">
         {loading ? (
           <span className="text-xs text-[#9CA3AF]">加载中...</span>
         ) : (
           items.map((item) => (
-            <div key={item.name} className="flex-1 space-y-1">
+            <div key={item.name} className="space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-[#9CA3AF] truncate">{item.name}</span>
                 <span className="font-mono text-xs font-bold text-white tabular-nums">{item.value}%</span>
@@ -152,7 +154,6 @@ export function FinanceKPIRow() {
       <KPIItem
         title="总营收"
         value={loading ? "--" : formatCurrency(data.totalRevenue)}
-        trend={12.5}
         icon={DollarSign}
         highlight
       />
@@ -160,7 +161,7 @@ export function FinanceKPIRow() {
       <KPIItem
         title="物料成本"
         value={loading ? "--" : formatCurrency(data.materialCost)}
-        trend={-3.2}
+        subValue={loading ? undefined : `占比 ${(data.materialCostRate * 100).toFixed(1)}%`}
         icon={Package}
       />
       {/* 3. 毛利率 */}
@@ -169,7 +170,7 @@ export function FinanceKPIRow() {
       <KPIItem
         title="待结算"
         value={loading ? "--" : formatCurrency(data.pendingSettlement)}
-        subValue="本周"
+        subValue={loading ? undefined : `占营收 ${(data.pendingSettlementRate * 100).toFixed(1)}%`}
         icon={CreditCard}
       />
       {/* 5-6. 成本构成 - 占2列 */}

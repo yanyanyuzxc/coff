@@ -46,6 +46,15 @@ function StockOverview() {
   };
 
   const sevenDaysLater = new Date(Date.now() + 7 * 86400000);
+  const now = new Date();
+
+  function getExpiryStatus(expiryDate?: string | null): { label: string; cls: string } {
+    if (!expiryDate) return { label: "正常", cls: "bg-green-500/20 text-green-400 border-green-500/30" };
+    const exp = new Date(expiryDate);
+    if (exp <= now) return { label: "过期", cls: "bg-red-500/20 text-red-400 border-red-500/30" };
+    if (exp <= sevenDaysLater) return { label: "临期", cls: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30" };
+    return { label: "正常", cls: "bg-green-500/20 text-green-400 border-green-500/30" };
+  }
 
   return (
     <div className="space-y-4">
@@ -60,18 +69,20 @@ function StockOverview() {
               <th className="py-3 px-3 font-medium">批次号</th>
               <th className="py-3 px-3 font-medium">生产日期</th>
               <th className="py-3 px-3 font-medium">保质期至</th>
+              <th className="py-3 px-3 font-medium text-center">状态</th>
               <th className="py-3 px-3 font-medium text-center">操作</th>
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
-              <tr><td colSpan={8} className="py-12 text-center text-muted-foreground">加载中...</td></tr>
+              <tr><td colSpan={9} className="py-12 text-center text-muted-foreground">加载中...</td></tr>
             ) : inventory.length === 0 ? (
-              <tr><td colSpan={8} className="py-12 text-center text-muted-foreground">暂无库存数据，请先完成采购入库</td></tr>
+              <tr><td colSpan={9} className="py-12 text-center text-muted-foreground">暂无库存数据，请先完成采购入库</td></tr>
             ) : (
               inventory.map((item) => {
                 const isExpiringSoon = item.batchExpiryDate &&
                   new Date(item.batchExpiryDate) < sevenDaysLater;
+                const expiryStatus = getExpiryStatus(item.batchExpiryDate);
                 return (
                   <tr key={item.id} className="border-b border-border/10 hover:bg-muted/5 transition-colors">
                     <td className="py-3 px-3 font-medium text-foreground">{item.materialName}</td>
@@ -91,6 +102,11 @@ function StockOverview() {
                           {item.batchExpiryDate.slice(0, 10)} {isExpiringSoon && "⚠"}
                         </span>
                       ) : "-"}
+                    </td>
+                    <td className="py-3 px-3 text-center">
+                      <Badge variant="outline" className={`text-xs ${expiryStatus.cls}`}>
+                        {expiryStatus.label}
+                      </Badge>
                     </td>
                     <td className="py-3 px-3 text-center">
                       <Button

@@ -1,8 +1,49 @@
 import { useState } from "react";
-import { AlertTriangle, Volume2, VolumeX, Clock, Package, CheckCircle } from "lucide-react";
+import { AlertTriangle, Volume2, VolumeX, Clock, Package, CheckCircle, Server, Star } from "lucide-react";
 import { cn, formatTimeHMS } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useDashboardAlerts } from "@/hooks/use-dashboard";
+import type { AlertItem } from "@/hooks/use-dashboard";
+
+// P0 紧急红、P1 重要橙、F2 普通蓝
+function getSeverityMeta(severity: AlertItem["severity"]) {
+  switch (severity) {
+    case "high":
+      return {
+        textColor: "text-destructive",
+        bgClass: "bg-gradient-to-r from-destructive/20 to-destructive/5 border border-destructive/30",
+        pulse: true,
+      };
+    case "medium":
+      return {
+        textColor: "text-warning",
+        bgClass: "bg-gradient-to-r from-warning/10 to-transparent border border-warning/20",
+        pulse: false,
+      };
+    default: // low
+      return {
+        textColor: "text-blue-400",
+        bgClass: "bg-gradient-to-r from-blue-500/10 to-transparent border border-blue-500/20",
+        pulse: false,
+      };
+  }
+}
+
+function AlertIcon({ type, className }: { type: AlertItem["type"]; className?: string }) {
+  switch (type) {
+    case "order":   return <Clock   className={className} />;
+    case "supply":  return <Package className={className} />;
+    case "system":  return <Server  className={className} />;
+    case "reputation": return <Star className={className} />;
+  }
+}
+
+const TYPE_LABELS: Record<AlertItem["type"], string> = {
+  order:      "订单超时",
+  supply:     "库存不足",
+  system:     "系统监控",
+  reputation: "口碑预警",
+};
 
 export function ExceptionMonitor() {
   const { data } = useDashboardAlerts();
@@ -10,6 +51,7 @@ export function ExceptionMonitor() {
 
   const alerts = data?.items ?? [];
   const highSeverityCount = data?.highCount ?? 0;
+  const mediumCount = alerts.filter(a => a.severity === "medium").length;
 
   return (
     <div className="bg-card border border-secondary rounded-lg p-3 h-full flex flex-col">
@@ -24,6 +66,11 @@ export function ExceptionMonitor() {
           {highSeverityCount > 0 && (
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-destructive/20 text-destructive numeric">
               {highSeverityCount} 紧急
+            </span>
+          )}
+          {mediumCount > 0 && (
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/15 text-warning numeric">
+              {mediumCount} 重要
             </span>
           )}
         </div>
@@ -52,31 +99,25 @@ export function ExceptionMonitor() {
           </div>
         ) : (
           alerts.map((alert, index) => {
-            const isHigh = alert.severity === "high";
-            const isOrder = alert.type === "order";
+            const { textColor, bgClass, pulse } = getSeverityMeta(alert.severity);
             return (
               <div
                 key={alert.id}
                 className={cn(
                   "relative px-2.5 py-2 rounded text-xs transition-all duration-300 overflow-hidden",
-                  isHigh
-                    ? "bg-gradient-to-r from-destructive/20 to-destructive/5 border border-destructive/30"
-                    : "bg-gradient-to-r from-warning/10 to-transparent border border-warning/20",
+                  bgClass,
                   index === 0 && "animate-fade-in"
                 )}
               >
-                {isHigh && (
+                {pulse && (
                   <div className="absolute inset-0 bg-destructive/10 animate-pulse pointer-events-none" />
                 )}
 
                 <div className="relative flex items-start gap-2">
-                  {isOrder
-                    ? <Clock className={cn("w-3.5 h-3.5 mt-0.5 flex-shrink-0", isHigh ? "text-destructive" : "text-warning")} />
-                    : <Package className={cn("w-3.5 h-3.5 mt-0.5 flex-shrink-0", isHigh ? "text-destructive" : "text-warning")} />
-                  }
+                  <AlertIcon type={alert.type} className={cn("w-3.5 h-3.5 mt-0.5 flex-shrink-0", textColor)} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className={cn("font-medium", isHigh ? "text-destructive" : "text-warning")}>
+                      <span className={cn("font-medium", textColor)}>
                         {alert.title}
                       </span>
                       <span className="text-[10px] text-muted-foreground numeric flex-shrink-0">
@@ -98,14 +139,15 @@ export function ExceptionMonitor() {
       <div className="flex-shrink-0 pt-2 border-t border-border mt-2">
         <div className="flex justify-between text-[10px] text-muted-foreground">
           <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1">
-              <Clock className="w-3 h-3" />
-              订单异常: {alerts.filter(a => a.type === "order").length}
-            </span>
-            <span className="flex items-center gap-1">
-              <Package className="w-3 h-3" />
-              供应链: {alerts.filter(a => a.type === "supply").length}
-            </span>
+            {(["order", "supply", "system", "reputation"] as AlertItem["type"][]).map((type) => {
+              const count = alerts.filter(a => a.type === type).length;
+              return (
+                <span key={type} className="flex items-center gap-1">
+                  <AlertIcon type={type} className="w-3 h-3" />
+                  {TYPE_LABELS[type]}: {count}
+                </span>
+              );
+            })}
           </div>
           <span className={cn(
             "px-1.5 py-0.5 rounded",
