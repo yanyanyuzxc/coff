@@ -1,73 +1,92 @@
-# Welcome to your Lovable project
+# Kakago Command Center
 
-## Project info
+Kakago 咖啡平台总台管理端 — 面向运营团队的全功能后台管理系统。
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+## 技术栈
 
-## How can I edit this code?
+- **框架：** React 18 + TypeScript
+- **构建：** Vite 5 (SWC)
+- **UI：** shadcn/ui + Tailwind CSS 3
+- **数据层：** TanStack Query v5 + axios
+- **路由：** react-router-dom v6
+- **图表：** Recharts
+- **表单：** react-hook-form + zod
 
-There are several ways of editing your application.
+## 快速开始
 
-**Use Lovable**
+### 前置条件
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+- [Bun](https://bun.sh/) (推荐) 或 Node.js 18+
+- 后端服务运行于 `http://localhost:8083`
 
-Changes made via Lovable will be committed automatically to this repo.
+### 安装与启动
 
-**Use your preferred IDE**
+```bash
+# 安装依赖
+bun install
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+# 启动开发服务器（默认 http://localhost:8080）
+bun run dev
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+# 构建生产包
+bun run build
 
-Follow these steps:
+# ESLint 检查
+bun run lint
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+# 运行测试
+bun run test
 ```
 
-**Edit a file directly in GitHub**
+### 环境变量
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+在项目根目录创建 `.env.local`：
 
-**Use GitHub Codespaces**
+```env
+VITE_API_BASE_URL=http://localhost:8083
+```
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+## 功能模块
 
-## What technologies are used for this project?
+| 模块 | 路由 | 说明 |
+|---|---|---|
+| Dashboard | `/dashboard` | 实时 KPI、订单流、门店地图、异常监控 |
+| 门店管理 | `/merchants` | 门店 CRUD、加盟申请审批、结算状态、日志 |
+| 用户中心 | `/users` | 用户分群、消费洞察、复购趋势、评价管理 |
+| 营销中心 | `/marketing` | 优惠券模板、营销活动、效果分析 |
+| 财务中心 | `/finance` | 营收概览、资金池、应付账款、门店结算 |
+| 订单中心 | `/orders` | 订单列表、汇总统计、服务端导出 |
+| 供应链 | `/supply/*` | Dashboard、SKU、BOM、补货、铺货、库存调整、总仓、门店库存 |
+| 设置 | `/settings` | SKU 分成配置 |
 
-This project is built with:
+## 项目结构
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+```
+src/
+├── pages/              # 路由页面（PascalCase）
+├── components/
+│   ├── ui/             # shadcn/ui 基础组件
+│   ├── layout/         # CommandLayout、CommandSidebar、HUDHeader
+│   └── <module>/       # 各模块业务组件
+├── hooks/              # 数据 hooks（use-<module>.ts）
+├── lib/
+│   ├── request.ts      # axios 实例（Token 注入 + ApiResponse 解包）
+│   └── utils.ts        # cn() 等工具函数
+├── types/
+│   └── api.ts          # API 类型定义
+└── App.tsx             # 路由注册 + QueryClientProvider
+```
 
-## How can I deploy this project?
+## API 对接
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+- 所有请求通过 `src/lib/request.ts` 发出，自动携带 `Authorization: Bearer <token>`
+- 后端统一返回 `{ code, message, data }` 格式，请求层自动解包 `data`
+- 接口文档：`docs/api-docs.json`（OpenAPI 3.0）
 
-## Can I connect a custom domain to my Lovable project?
+## 视觉风格
 
-Yes, you can!
+HUD 暗色主题：
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+- 背景 `#121212` / 边框 `#333` / 主色调紫 `#7F00FF`
+- 数字使用 JetBrains Mono（`font-mono`）
+- 正文使用 Noto Sans SC
