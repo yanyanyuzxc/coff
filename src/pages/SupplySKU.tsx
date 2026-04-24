@@ -1,20 +1,31 @@
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Package, Layers, Check, AlertTriangle, Pencil, Trash2, RefreshCw, PenLine } from "lucide-react";
+import { Search, Plus, Package, Layers, Tags, Check, AlertTriangle, Pencil, Trash2, RefreshCw, PenLine } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import {
   useProducts, useCreateProduct, useUpdateProduct,
   useMaterials, useCreateMaterial, useUpdateMaterial, useDeleteMaterial,
   type Product, type Material,
 } from "@/hooks/use-supply-sku";
+import {
+  useCategories, useCreateCategory, useUpdateCategory, useDeleteCategory,
+  type Category,
+} from "@/hooks/use-supply-categories";
 
 // English→Chinese label maps (backend uses English keys)
 const MAIN_CATEGORY_LABELS: Record<string, string> = {
@@ -65,6 +76,7 @@ const getSortWeight = (mainCategory: string, subCategory: string): number => {
 };
 
 export default function SupplySKU() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("products");
   const [productSearch, setProductSearch] = useState("");
   const [materialSearch, setMaterialSearch] = useState("");
@@ -133,6 +145,10 @@ export default function SupplySKU() {
             <Layers className="w-4 h-4 mr-2" />
             原物料管理
           </TabsTrigger>
+          <TabsTrigger value="categories" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            <Tags className="w-4 h-4 mr-2" />
+            产品分类
+          </TabsTrigger>
         </TabsList>
 
         {/* Tab 1: Products */}
@@ -156,6 +172,7 @@ export default function SupplySKU() {
                 <TableRow className="border-border hover:bg-transparent">
                   <TableHead className="w-16">图片</TableHead>
                   <TableHead>产品名称</TableHead>
+                  <TableHead>分类</TableHead>
                   <TableHead className="text-right">售价</TableHead>
                   <TableHead className="text-center">状态</TableHead>
                   <TableHead className="text-center">配方状态</TableHead>
@@ -165,7 +182,7 @@ export default function SupplySKU() {
               <TableBody>
                 {filteredProducts.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                       暂无产品数据
                     </TableCell>
                   </TableRow>
@@ -182,6 +199,9 @@ export default function SupplySKU() {
                         </div>
                       </TableCell>
                       <TableCell className="font-medium">{product.name}</TableCell>
+                      <TableCell className="text-muted-foreground text-sm">
+                        {product.categoryName ?? <span className="text-muted-foreground/40">—</span>}
+                      </TableCell>
                       <TableCell className="text-right font-mono">¥{product.price.toFixed(2)}</TableCell>
                       <TableCell className="text-center">
                         <Badge variant={product.isActive ? "default" : "secondary"} className={product.isActive ? "bg-success text-success-foreground" : ""}>
@@ -195,7 +215,11 @@ export default function SupplySKU() {
                             已配置
                           </Badge>
                         ) : (
-                          <Badge variant="destructive" className="bg-destructive/20 text-destructive border-destructive/30">
+                          <Badge
+                            variant="destructive"
+                            className="bg-destructive/20 text-destructive border-destructive/30 cursor-pointer hover:bg-destructive/40 transition-colors"
+                            onClick={() => navigate(`/supply/bom?productId=${product.id}`)}
+                          >
                             <AlertTriangle className="w-3 h-3 mr-1" />
                             未配置
                           </Badge>
@@ -336,6 +360,11 @@ export default function SupplySKU() {
             </table>
           </div>
         </TabsContent>
+
+        {/* Tab 3: Product Categories */}
+        <TabsContent value="categories" className="space-y-4">
+          <CategoryTab />
+        </TabsContent>
       </Tabs>
     </div>
   );
@@ -349,7 +378,15 @@ function ProductDialog({ product }: { product?: Product }) {
   const [price, setPrice] = useState(product?.price?.toString() || "0");
   const [isActive, setIsActive] = useState(product?.isActive ?? true);
   const [imageUrl, setImageUrl] = useState(product?.imageUrl || "");
+  const [categoryId, setCategoryId] = useState(product?.categoryId || "");
+  const [descZh, setDescZh] = useState(product?.descZh || "");
+  const [descEn, setDescEn] = useState(product?.descEn || "");
+  const [tagZh, setTagZh] = useState(product?.tagZh || "");
+  const [tagEn, setTagEn] = useState(product?.tagEn || "");
+  const [specZh, setSpecZh] = useState(product?.specZh || "");
+  const [specEn, setSpecEn] = useState(product?.specEn || "");
 
+  const { data: categories = [] } = useCategories();
   const isEdit = !!product;
   const createMutation = useCreateProduct();
   const updateMutation = useUpdateProduct();
@@ -361,6 +398,13 @@ function ProductDialog({ product }: { product?: Product }) {
       price: parseFloat(price) || 0,
       isActive,
       imageUrl: imageUrl.trim() || null,
+      categoryId: categoryId || null,
+      descZh: descZh.trim() || null,
+      descEn: descEn.trim() || null,
+      tagZh: tagZh.trim() || null,
+      tagEn: tagEn.trim() || null,
+      specZh: specZh.trim() || null,
+      specEn: specEn.trim() || null,
     };
     if (isEdit) {
       updateMutation.mutate(
@@ -375,7 +419,7 @@ function ProductDialog({ product }: { product?: Product }) {
         onSuccess: () => {
           toast.success("产品已添加");
           setOpen(false);
-          setName(""); setPrice("0"); setIsActive(true); setImageUrl("");
+          setName(""); setPrice("0"); setIsActive(true); setImageUrl(""); setCategoryId(""); setDescZh(""); setDescEn(""); setTagZh(""); setTagEn(""); setSpecZh(""); setSpecEn("");
         },
         onError: () => toast.error("操作失败"),
       });
@@ -391,12 +435,24 @@ function ProductDialog({ product }: { product?: Product }) {
           <Button className="bg-primary hover:bg-primary/90"><Plus className="w-4 h-4 mr-2" />新增产品</Button>
         )}
       </DialogTrigger>
-      <DialogContent className="bg-card border-border">
+      <DialogContent className="bg-card border-border flex flex-col max-h-[85vh]">
         <DialogHeader><DialogTitle>{isEdit ? "编辑产品" : "新增产品"}</DialogTitle></DialogHeader>
-        <div className="space-y-4 pt-4">
+        <div className="space-y-4 pt-4 overflow-y-auto pr-1">
           <div className="space-y-2">
             <Label>产品名称 *</Label>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="如：拿铁" className="bg-background border-border" />
+          </div>
+          <div className="space-y-2">
+            <Label>分类</Label>
+            <Select value={categoryId || "__none__"} onValueChange={(v) => setCategoryId(v === "__none__" ? "" : v)}>
+              <SelectTrigger className="bg-background border-border"><SelectValue placeholder="请选择分类（可选）" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">— 不设置 —</SelectItem>
+                {categories.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.nameZh}{c.nameEn ? ` (${c.nameEn})` : ""}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <Label>售价 *</Label>
@@ -405,6 +461,32 @@ function ProductDialog({ product }: { product?: Product }) {
           <div className="space-y-2">
             <Label>图片链接</Label>
             <Input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://..." className="bg-background border-border" />
+          </div>
+          <div className="space-y-2">
+            <Label>中文介绍</Label>
+            <Textarea value={descZh} onChange={(e) => setDescZh(e.target.value)} placeholder="产品中文描述（可选）" className="bg-background border-border resize-none" rows={2} />
+          </div>
+          <div className="space-y-2">
+            <Label>英文介绍</Label>
+            <Textarea value={descEn} onChange={(e) => setDescEn(e.target.value)} placeholder="Product description in English (optional)" className="bg-background border-border resize-none" rows={2} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label>中文标签</Label>
+              <Input value={tagZh} onChange={(e) => setTagZh(e.target.value)} placeholder="如：招牌" className="bg-background border-border" />
+            </div>
+            <div className="space-y-2">
+              <Label>英文标签</Label>
+              <Input value={tagEn} onChange={(e) => setTagEn(e.target.value)} placeholder="e.g. Signature" className="bg-background border-border" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>中文规格说明</Label>
+            <Textarea value={specZh} onChange={(e) => setSpecZh(e.target.value)} placeholder="如：中杯 / 大杯（可选）" className="bg-background border-border resize-none" rows={2} />
+          </div>
+          <div className="space-y-2">
+            <Label>英文规格说明</Label>
+            <Textarea value={specEn} onChange={(e) => setSpecEn(e.target.value)} placeholder="e.g. Medium / Large (optional)" className="bg-background border-border resize-none" rows={2} />
           </div>
           <div className="space-y-2">
             <Label>状态</Label>
@@ -675,5 +757,160 @@ function MaterialDialog({ material }: { material?: Material }) {
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// ── Category Tab ──────────────────────────────────────────────────────────────
+
+function CategoryDialog({ category }: { category?: Category }) {
+  const [open, setOpen] = useState(false);
+  const [nameZh, setNameZh] = useState(category?.nameZh ?? "");
+  const [nameEn, setNameEn] = useState(category?.nameEn ?? "");
+  const [sortOrder, setSortOrder] = useState(category?.sortOrder?.toString() ?? "1");
+
+  const isEdit = !!category;
+  const createMutation = useCreateCategory();
+  const updateMutation = useUpdateCategory();
+  const isPending = createMutation.isPending || updateMutation.isPending;
+
+  const handleOpen = (v: boolean) => {
+    setOpen(v);
+    if (v) {
+      setNameZh(category?.nameZh ?? "");
+      setNameEn(category?.nameEn ?? "");
+      setSortOrder(category?.sortOrder?.toString() ?? "1");
+    }
+  };
+
+  const handleSave = () => {
+    const order = parseInt(sortOrder, 10);
+    if (!nameZh.trim()) { toast.error("分类名称不能为空"); return; }
+    if (!order || order < 1) { toast.error("排序值必须为正整数"); return; }
+    const payload = { nameZh: nameZh.trim(), nameEn: nameEn.trim() || null, sortOrder: order };
+    if (isEdit) {
+      updateMutation.mutate({ id: category.id, ...payload }, {
+        onSuccess: () => { toast.success("分类已更新"); setOpen(false); },
+        onError: (e: Error) => toast.error(e.message || "操作失败"),
+      });
+    } else {
+      createMutation.mutate(payload, {
+        onSuccess: () => {
+          toast.success("分类已创建");
+          setOpen(false);
+          setNameZh(""); setNameEn(""); setSortOrder("1");
+        },
+        onError: (e: Error) => toast.error(e.message || "操作失败"),
+      });
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpen}>
+      <DialogTrigger asChild>
+        {isEdit ? (
+          <Button variant="ghost" size="icon" className="h-8 w-8"><Pencil className="w-4 h-4" /></Button>
+        ) : (
+          <Button className="bg-primary hover:bg-primary/90"><Plus className="w-4 h-4 mr-2" />新增分类</Button>
+        )}
+      </DialogTrigger>
+      <DialogContent className="bg-card border-border sm:max-w-sm">
+        <DialogHeader><DialogTitle>{isEdit ? "编辑分类" : "新增分类"}</DialogTitle></DialogHeader>
+        <div className="space-y-4 pt-4">
+          <div className="space-y-2">
+            <Label>分类名称（中文）*</Label>
+            <Input value={nameZh} onChange={(e) => setNameZh(e.target.value)} placeholder="如：意式基石系列" className="bg-background border-border" />
+          </div>
+          <div className="space-y-2">
+            <Label>分类名称（英文）</Label>
+            <Input value={nameEn} onChange={(e) => setNameEn(e.target.value)} placeholder="如：Espresso Essentials" className="bg-background border-border" />
+          </div>
+          <div className="space-y-2">
+            <Label>排序值 *</Label>
+            <Input type="number" min={1} value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} placeholder="1" className="bg-background border-border" />
+            <p className="text-[11px] text-muted-foreground">数值越小排序越靠前</p>
+          </div>
+          <Button onClick={handleSave} disabled={!nameZh.trim() || isPending} className="w-full bg-primary hover:bg-primary/90">
+            {isPending ? "保存中..." : "保存"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DeleteCategoryButton({ category }: { category: Category }) {
+  const deleteMutation = useDeleteCategory();
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10">
+          <Trash2 className="w-4 h-4" />
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent className="bg-card border-border">
+        <AlertDialogHeader>
+          <AlertDialogTitle>删除分类</AlertDialogTitle>
+          <AlertDialogDescription>
+            确认删除「{category.nameZh}」？若该分类下仍有关联产品，后端将拒绝此操作。
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>取消</AlertDialogCancel>
+          <AlertDialogAction
+            className="bg-destructive hover:bg-destructive/90"
+            onClick={() => deleteMutation.mutate(category.id, {
+              onError: (e: Error) => toast.error(e.message || "删除失败，请先移除关联产品"),
+            })}
+          >
+            删除
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function CategoryTab() {
+  const { data: categories = [], isLoading } = useCategories();
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-muted-foreground">共 {categories.length} 个分类</span>
+        <CategoryDialog />
+      </div>
+      <div className="rounded-lg border border-border bg-card overflow-hidden">
+        <Table>
+          <TableHeader>
+            <TableRow className="border-border hover:bg-transparent">
+              <TableHead className="w-20 text-center">排序</TableHead>
+              <TableHead>中文名称</TableHead>
+              <TableHead>英文名称</TableHead>
+              <TableHead className="w-24"></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-8">加载中...</TableCell></TableRow>
+            ) : categories.length === 0 ? (
+              <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-8">暂无分类，点击「新增分类」创建</TableCell></TableRow>
+            ) : (
+              categories.map((cat) => (
+                <TableRow key={cat.id} className="border-border">
+                  <TableCell className="text-center font-mono text-muted-foreground">{cat.sortOrder}</TableCell>
+                  <TableCell className="font-medium">{cat.nameZh}</TableCell>
+                  <TableCell className="text-muted-foreground text-sm">{cat.nameEn || <span className="text-muted-foreground/40">—</span>}</TableCell>
+                  <TableCell>
+                    <div className="flex gap-1">
+                      <CategoryDialog category={cat} />
+                      <DeleteCategoryButton category={cat} />
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
   );
 }

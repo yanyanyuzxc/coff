@@ -6,6 +6,37 @@ import type {
   SetSkuShareRequest,
 } from '@/types/api'
 
+// ─── System Settings (service radius) ────────────────────────────────────────
+
+export interface SystemSettingsResponse {
+  serviceRadiusMeters: number
+  updatedAt: string | null
+}
+
+export interface UpdateSystemSettingsRequest {
+  serviceRadiusMeters: number
+}
+
+const systemSettingsKey = ['settings', 'system'] as const
+
+export function useSystemSettings() {
+  return useQuery<SystemSettingsResponse>({
+    queryKey: systemSettingsKey,
+    queryFn: () => request.get('/settings'),
+    staleTime: 30_000,
+  })
+}
+
+export function useUpdateSystemSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: UpdateSystemSettingsRequest) =>
+      request.put<SystemSettingsResponse>('/settings', body),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: systemSettingsKey }),
+  })
+}
+
 interface ProductItem {
   id: string
   name: string

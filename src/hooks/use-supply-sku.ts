@@ -8,6 +8,14 @@ export interface Product {
   isActive: boolean
   imageUrl: string | null
   bomConfigured: boolean
+  categoryId?: string | null
+  categoryName?: string | null
+  descZh?: string | null
+  descEn?: string | null
+  tagZh?: string | null
+  tagEn?: string | null
+  specZh?: string | null
+  specEn?: string | null
 }
 
 export interface Material {
@@ -32,6 +40,13 @@ interface CreateProductPayload {
   price: number
   isActive: boolean
   imageUrl?: string | null
+  categoryId?: string | null
+  descZh?: string | null
+  descEn?: string | null
+  tagZh?: string | null
+  tagEn?: string | null
+  specZh?: string | null
+  specEn?: string | null
 }
 
 interface CreateMaterialPayload {

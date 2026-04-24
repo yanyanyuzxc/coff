@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Save, Trash2, Coffee, Package } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,10 @@ const isBomEligible = (m: Material): boolean => {
 };
 
 export default function SupplyBOM() {
-  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(
+    searchParams.get("productId")
+  );
   const [newRecipes, setNewRecipes] = useState<{ materialId: string; quantity: number }[]>([]);
 
   const { data: products = [] } = useProducts();
