@@ -483,7 +483,9 @@ function OutboundExecution() {
       />
     </div>
   );
-} {
+}
+
+function DirectLedger() {
   const { data: records = [], isLoading } = useDirectSupplyLedger();
 
   return (
