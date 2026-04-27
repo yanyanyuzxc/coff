@@ -4,7 +4,7 @@ import request from '@/lib/request'
 export interface Product {
   id: string
   name: string
-  price: number
+  price: number | null
   isActive: boolean
   imageUrl: string | null
   bomConfigured: boolean
@@ -26,9 +26,9 @@ export interface Material {
   category: string
   unitPurchase: string
   unitUsage: string
-  conversionRate: number
+  conversionRate: number | null
   supplyMode: string
-  cost: number
+  cost: number | null
   minPackageUnit?: number
   fullCapacity?: number
   iconUrl?: string | null

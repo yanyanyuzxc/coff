@@ -122,8 +122,8 @@ export function useHqOutbounds() {
 export function useShipHqOutbound() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ outboundId, notes }: { outboundId: string; notes?: string }) =>
-      request.post(`/supply/hq-outbounds/${outboundId}/ship`, { notes }),
+    mutationFn: ({ outboundId, notes, deadlineAt }: { outboundId: string; notes?: string; deadlineAt?: string }) =>
+      request.post(`/supply/hq-outbounds/${outboundId}/ship`, { notes, deadlineAt }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['supply', 'hq-outbounds'] }),
   })
 }

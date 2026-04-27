@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { toast } from "sonner";
+import { DeadlineDialog } from "@/components/supply/DeadlineDialog";
 import { useDosSnapshot, type StoreDosStat, type DosStatus } from "@/hooks/use-supply-dashboard";
 import { useStoreInventorySnapshot } from "@/hooks/use-supply-adjust";
 import { useStores } from "@/hooks/use-stores";
@@ -314,6 +315,8 @@ function SmartReplenishTab() {
   const [expandedStore, setExpandedStore] = useState<string | null>(null);
   const [selectedStores, setSelectedStores] = useState<Set<string>>(new Set());
   const [editOverrides, setEditOverrides] = useState<Record<string, Record<string, number>>>({});
+  const [deadlineDialogOpen, setDeadlineDialogOpen] = useState(false);
+  const [pendingStores, setPendingStores] = useState<Array<{ storeId: string; materials: Array<{ materialId: string; finalQty: number }> }>>([]);
 
   const { data } = useReplenishmentSuggestions();
   const setAutoModeMutation = useSetAutoMode();
@@ -348,11 +351,16 @@ function SmartReplenishTab() {
           .filter((m) => m.finalQty > 0),
       }))
       .filter((s) => s.materials.length > 0);
+    setPendingStores(stores);
+    setDeadlineDialogOpen(true);
+  };
 
+  const handleSendConfirm = (deadlineAt?: string) => {
     dispatchMutation.mutate(
-      { stores },
+      { stores: pendingStores.map((s) => ({ ...s, deadlineAt })) },
       {
         onSuccess: () => {
+          setDeadlineDialogOpen(false);
           toast.success(`已发送 ${selectedStores.size} 家门店的配货单至总部`);
           setSelectedStores(new Set());
         },
@@ -472,6 +480,13 @@ function SmartReplenishTab() {
           </div>
         </>
       )}
+
+      <DeadlineDialog
+        open={deadlineDialogOpen}
+        onOpenChange={setDeadlineDialogOpen}
+        onConfirm={handleSendConfirm}
+        loading={dispatchMutation.isPending}
+      />
     </div>
   );
 }
@@ -482,6 +497,8 @@ function MerchantRequestsTab() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editingApproval, setEditingApproval] = useState<Record<string, Record<string, number>>>({});
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [shipDialogOpen, setShipDialogOpen] = useState(false);
+  const [pendingRequestId, setPendingRequestId] = useState<string | null>(null);
 
   const { data: requests = [] } = useMerchantRequests();
   const { data: detail, isLoading: detailLoading } = useMerchantRequestDetail(expandedId);
@@ -573,7 +590,7 @@ function MerchantRequestsTab() {
                     </div>
                   )}
                   {req.status === "pending_shipment" && (
-                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={(e) => { e.stopPropagation(); shipMutation.mutate(req.id, { onSuccess: () => toast.success("已确认发货"), onError: () => toast.error("操作失败") }); }}>确认发货</Button>
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={(e) => { e.stopPropagation(); setPendingRequestId(req.id); setShipDialogOpen(true); }}>确认发货</Button>
                   )}
                   {req.status === "in_transit" && (
                     <Button size="sm" variant="outline" className="h-7 text-xs" onClick={(e) => { e.stopPropagation(); receiveMutation.mutate(req.id, { onSuccess: () => toast.success("已确认收货"), onError: () => toast.error("操作失败") }); }}>确认收货</Button>
@@ -651,6 +668,22 @@ function MerchantRequestsTab() {
           </Card>
         )}
       </div>
+
+      <DeadlineDialog
+        open={shipDialogOpen}
+        onOpenChange={setShipDialogOpen}
+        onConfirm={(deadlineAt) => {
+          if (!pendingRequestId) return;
+          shipMutation.mutate(
+            { requestId: pendingRequestId, deadlineAt },
+            {
+              onSuccess: () => { setShipDialogOpen(false); toast.success("已确认发货"); },
+              onError: () => toast.error("操作失败"),
+            }
+          );
+        }}
+        loading={shipMutation.isPending}
+      />
     </div>
   );
 }

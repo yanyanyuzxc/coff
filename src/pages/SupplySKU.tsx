@@ -86,20 +86,20 @@ export default function SupplySKU() {
   const deleteMaterialMutation = useDeleteMaterial();
 
   const filteredProducts = useMemo(
-    () => products.filter((p) => p.name.toLowerCase().includes(productSearch.toLowerCase())),
+    () => products.filter((p) => (p.name ?? '').toLowerCase().includes(productSearch.toLowerCase())),
     [products, productSearch]
   );
 
   const { groupedMaterials, mainSpans } = useMemo(() => {
     const sorted = [...materials]
-      .filter((m) => m.name.toLowerCase().includes(materialSearch.toLowerCase()))
+      .filter((m) => (m.name ?? '').toLowerCase().includes(materialSearch.toLowerCase()))
       .sort((a, b) => {
         const wa = getSortWeight(a.mainCategory, a.subCategory);
         const wb = getSortWeight(b.mainCategory, b.subCategory);
         if (wa !== wb) return wa - wb;
         const aSubLabel = toSubLabel(a.subCategory);
         const bSubLabel = toSubLabel(b.subCategory);
-        if (aSubLabel !== bSubLabel) return aSubLabel.localeCompare(bSubLabel);
+        if (aSubLabel !== bSubLabel) return (aSubLabel ?? '').localeCompare(bSubLabel ?? '');
         return a.name.localeCompare(b.name);
       });
 
@@ -202,7 +202,7 @@ export default function SupplySKU() {
                       <TableCell className="text-muted-foreground text-sm">
                         {product.categoryName ?? <span className="text-muted-foreground/40">—</span>}
                       </TableCell>
-                      <TableCell className="text-right font-mono">¥{product.price.toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-mono">¥{(product.price ?? 0).toFixed(2)}</TableCell>
                       <TableCell className="text-center">
                         <Badge variant={product.isActive ? "default" : "secondary"} className={product.isActive ? "bg-success text-success-foreground" : ""}>
                           {product.isActive ? "上架" : "下架"}
@@ -323,7 +323,7 @@ export default function SupplySKU() {
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <span className="inline-flex items-center gap-1">
-                                  ¥{material.cost.toFixed(2)}/{material.unitUsage}
+                                  ¥{(material.cost ?? 0).toFixed(2)}/{material.unitUsage}
                                   {isDirect ? (
                                     <PenLine className="w-3 h-3 text-warning inline-block" />
                                   ) : (
@@ -566,7 +566,7 @@ function MaterialDialog({ material }: { material?: Material }) {
 
   const initPurchasePrice = () => {
     if (isEdit && toSupplyModeLabel(material?.supplyMode ?? "") === "直供" && material!.cost > 0) {
-      setPurchasePrice((material!.cost * (material!.conversionRate || 1)).toFixed(2));
+      setPurchasePrice(((material!.cost ?? 0) * (material!.conversionRate || 1)).toFixed(2));
     } else {
       setPurchasePrice("");
     }
@@ -742,7 +742,7 @@ function MaterialDialog({ material }: { material?: Material }) {
               <div className="space-y-1.5">
                 <Label className="text-xs">单位成本</Label>
                 <Input
-                  value={isEdit ? `¥${material?.cost.toFixed(2) || '0.00'}/${material?.unitUsage || unitUsage}` : '¥0.00'}
+                  value={isEdit ? `¥${(material?.cost ?? 0).toFixed(2)}/${material?.unitUsage || unitUsage}` : '¥0.00'}
                   disabled
                   className="bg-muted border-border text-muted-foreground cursor-not-allowed"
                 />

@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { useMaterials } from "@/hooks/use-supply-sku";
+import { DeadlineDialog } from "@/components/supply/DeadlineDialog";
 import {
   useHqInventory, useAdjustHqInventory,
   useHqInbounds, useCreateHqInbound,
@@ -371,6 +372,8 @@ function OutboundExecution() {
   const { data: outbounds = [], isLoading } = useHqOutbounds();
   const shipMutation = useShipHqOutbound();
   const fetchNoteMutation = useFetchDeliveryNote();
+  const [shipDialogOpen, setShipDialogOpen] = useState(false);
+  const [pendingOutboundId, setPendingOutboundId] = useState<string | null>(null);
 
   const handlePrint = (outboundId: string) => {
     fetchNoteMutation.mutate(outboundId, {
@@ -449,13 +452,7 @@ function OutboundExecution() {
                     {ob.status === "pending" && (
                       <Button
                         size="sm" variant="default"
-                        onClick={() => shipMutation.mutate(
-                          { outboundId: ob.id },
-                          {
-                            onSuccess: () => toast.success("已确认发货", { description: "配送单号已生成" }),
-                            onError: (e) => toast.error("发货失败", { description: e.message }),
-                          }
-                        )}
+                        onClick={() => { setPendingOutboundId(ob.id); setShipDialogOpen(true); }}
                         disabled={shipMutation.isPending}
                       >
                         <Truck className="w-4 h-4 mr-1" />确认发货
@@ -468,11 +465,25 @@ function OutboundExecution() {
           </div>
         ))
       )}
+
+      <DeadlineDialog
+        open={shipDialogOpen}
+        onOpenChange={setShipDialogOpen}
+        onConfirm={(deadlineAt) => {
+          if (!pendingOutboundId) return;
+          shipMutation.mutate(
+            { outboundId: pendingOutboundId, deadlineAt },
+            {
+              onSuccess: () => { setShipDialogOpen(false); toast.success("已确认发货", { description: "配送单号已生成" }); },
+              onError: (e) => toast.error("发货失败", { description: e.message }),
+            }
+          );
+        }}
+        loading={shipMutation.isPending}
+      />
     </div>
   );
-}
-
-function DirectLedger() {
+} {
   const { data: records = [], isLoading } = useDirectSupplyLedger();
 
   return (

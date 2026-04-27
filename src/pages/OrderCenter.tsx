@@ -20,11 +20,18 @@ import { toast } from "sonner";
 import { useOrders, useOrdersSummary, useOrdersExport } from "@/hooks/use-orders";
 
 const statusMap: Record<string, { label: string; class: string }> = {
-  pending: { label: "待处理", class: "bg-orange-400/15 text-orange-400 border-orange-400/30" },
-  making: { label: "制作中", class: "bg-blue-400/15 text-blue-400 border-blue-400/30" },
-  delivering: { label: "配送中", class: "bg-purple-400/15 text-purple-400 border-purple-400/30" },
-  completed: { label: "已完成", class: "bg-success/15 text-success border-success/30" },
-  cancelled: { label: "已取消", class: "bg-destructive/15 text-destructive border-destructive/30" },
+  pending:       { label: "待支付",  class: "bg-orange-400/15 text-orange-400 border-orange-400/30" },
+  paid:          { label: "已支付",  class: "bg-yellow-400/15 text-yellow-400 border-yellow-400/30" },
+  making:        { label: "制作中",  class: "bg-blue-400/15 text-blue-400 border-blue-400/30" },
+  ready:         { label: "待取餐",  class: "bg-cyan-400/15 text-cyan-400 border-cyan-400/30" },
+  rider_assigned:{ label: "已派单",  class: "bg-indigo-400/15 text-indigo-400 border-indigo-400/30" },
+  picked_up:     { label: "配送中",  class: "bg-purple-400/15 text-purple-400 border-purple-400/30" },
+  delivered:     { label: "已送达",  class: "bg-success/15 text-success border-success/30" },
+  rated:         { label: "已评价",  class: "bg-muted/30 text-muted-foreground border-muted/30" },
+  // 兼容旧状态
+  delivering:    { label: "配送中",  class: "bg-purple-400/15 text-purple-400 border-purple-400/30" },
+  completed:     { label: "已完成",  class: "bg-success/15 text-success border-success/30" },
+  cancelled:     { label: "已取消",  class: "bg-destructive/15 text-destructive border-destructive/30" },
 };
 
 export default function OrderCenter() {
@@ -137,7 +144,7 @@ export default function OrderCenter() {
 
         {/* Status filter */}
         <div className="flex items-center gap-1">
-          {["all", "pending", "making", "completed", "cancelled"].map((s) => (
+          {["all", "pending", "paid", "making", "ready", "rider_assigned", "picked_up", "delivered", "rated", "cancelled"].map((s) => (
             <button
               key={s}
               onClick={() => setStatusFilter(s)}

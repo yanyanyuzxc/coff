@@ -14,9 +14,11 @@ import {
   useReplenishmentExport,
   useDispatchReplenishment,
 } from "@/hooks/use-supply-push";
+import { DeadlineDialog } from "@/components/supply/DeadlineDialog";
 
 export default function SupplyPush() {
   const [editedQty, setEditedQty] = useState<Record<string, Record<string, number>>>({});
+  const [deadlineDialogOpen, setDeadlineDialogOpen] = useState(false);
 
   const { data, isLoading } = useReplenishmentSuggestions();
   const exportMutation = useReplenishmentExport();
@@ -64,10 +66,15 @@ export default function SupplyPush() {
 
   const handleDispatch = () => {
     if (dispatchStores.length === 0) { toast.error("没有需要配送的物料"); return; }
+    setDeadlineDialogOpen(true);
+  };
+
+  const handleDispatchConfirm = (deadlineAt?: string) => {
     dispatchMutation.mutate(
-      { stores: dispatchStores },
+      { stores: dispatchStores.map((s) => ({ ...s, deadlineAt })) },
       {
         onSuccess: () => {
+          setDeadlineDialogOpen(false);
           toast.success("配送已激活，预计到达 " + (summary?.estimatedDeliveryDate ?? ""));
           setEditedQty({});
         },
@@ -229,6 +236,13 @@ export default function SupplyPush() {
           ))
         )}
       </div>
+
+      <DeadlineDialog
+        open={deadlineDialogOpen}
+        onOpenChange={setDeadlineDialogOpen}
+        onConfirm={handleDispatchConfirm}
+        loading={dispatchMutation.isPending}
+      />
     </div>
   );
 }

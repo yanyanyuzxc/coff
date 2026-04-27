@@ -114,8 +114,8 @@ export function useRejectMerchantRequest() {
 export function useShipMerchantRequest() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (requestId: string) =>
-      request.post(`/supply/merchant-requests/${requestId}/ship`),
+    mutationFn: ({ requestId, deadlineAt }: { requestId: string; deadlineAt?: string }) =>
+      request.post(`/supply/merchant-requests/${requestId}/ship`, deadlineAt ? { deadlineAt } : undefined),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ['supply', 'merchant-requests'] }),
   })

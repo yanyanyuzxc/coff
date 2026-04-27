@@ -53,6 +53,7 @@ export function useReplenishmentExport() {
 interface DispatchPayload {
   stores: Array<{
     storeId: string
+    deadlineAt?: string
     materials: Array<{ materialId: string; finalQty: number }>
   }>
 }
