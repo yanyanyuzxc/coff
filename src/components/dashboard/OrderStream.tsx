@@ -4,8 +4,9 @@ import { cn, formatTimeHMS } from "@/lib/utils";
 import { useOrderStream } from "@/hooks/use-dashboard";
 
 const statusConfig: Record<string, { label: string; color: string }> = {
-  pending: { label: "待接单", color: "text-yellow-400" },
-  making: { label: "制作中", color: "text-emerald-400" },
+  pending: { label: "待支付", color: "text-orange-400" },
+  paid:    { label: "待接单", color: "text-yellow-400" },
+  making:  { label: "制作中", color: "text-emerald-400" },
 };
 
 export function OrderStream() {
@@ -72,7 +73,7 @@ export function OrderStream() {
                   {order.storeName}
                 </span>
                 <div className={cn("flex items-center gap-1 flex-shrink-0 w-16 justify-end", status.color)}>
-                  {order.status === "pending" ? <Clock className="w-3 h-3" /> : <Coffee className="w-3 h-3" />}
+                  {(order.status === "pending" || order.status === "paid") ? <Clock className="w-3 h-3" /> : <Coffee className="w-3 h-3" />}
                   <span className="text-[10px]">{status.label}</span>
                 </div>
               </div>
