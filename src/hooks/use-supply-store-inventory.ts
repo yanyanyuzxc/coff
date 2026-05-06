@@ -2,6 +2,27 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import request from '@/lib/request'
 import { triggerBlobDownload } from '@/lib/utils'
 
+// ── Threshold Overview ────────────────────────────────────────────────────────
+
+export interface ThresholdOverviewItem {
+  materialId: string
+  materialName: string
+  restockPct: number
+  shutdownPct: number
+  fullCapacity?: number | null
+  unitUsage: string
+  mpu?: number | null
+  unitPurchase: string
+}
+
+export function useThresholdOverview() {
+  return useQuery({
+    queryKey: ['supply', 'materials', 'threshold-overview'],
+    queryFn: () => request.get<ThresholdOverviewItem[] | { items: ThresholdOverviewItem[] }>('/supply/materials/threshold-overview'),
+    select: (data) => Array.isArray(data) ? data : ((data as any)?.items ?? []),
+  })
+}
+
 // ── Replenishment Policies ────────────────────────────────────────────────────
 
 export interface ReplenishmentPolicy {
@@ -40,10 +61,21 @@ export function useBatchApplyPolicy() {
 
 // ── Auto Mode ─────────────────────────────────────────────────────────────────
 
+export function useAutoMode() {
+  return useQuery({
+    queryKey: ['supply', 'replenishment', 'auto-mode'],
+    queryFn: () => request.get<{ autoModeEnabled: boolean }>('/supply/replenishment/auto-mode'),
+    select: (data) => data.autoModeEnabled,
+  })
+}
+
 export function useSetAutoMode() {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (enabled: boolean) =>
       request.patch('/supply/replenishment/auto-mode', { enabled }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['supply', 'replenishment', 'auto-mode'] }),
   })
 }
 
@@ -56,6 +88,8 @@ export interface MerchantRequestItem {
   theoreticalQty: number
   approvedQty: number
   stockpileSuspicion: boolean
+  unitPurchase: string
+  unitUsage: string
 }
 
 export interface MerchantRequest {

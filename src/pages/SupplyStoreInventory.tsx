@@ -21,10 +21,11 @@ import { useStoreInventorySnapshot } from "@/hooks/use-supply-adjust";
 import { useStores } from "@/hooks/use-stores";
 import { useReplenishmentSuggestions, useDispatchReplenishment } from "@/hooks/use-supply-push";
 import {
-  useReplenishmentPolicies, useBatchApplyPolicy, useSetAutoMode,
+  useReplenishmentPolicies, useBatchApplyPolicy, useAutoMode, useSetAutoMode,
   useMerchantRequests, useMerchantRequestDetail, useApproveMerchantRequest, useRejectMerchantRequest,
   useShipMerchantRequest, useReceiveMerchantRequest, useExportMerchantRequests,
   useStoreStocktake, useConfirmStocktake, useExportStocktake,
+  useThresholdOverview,
   type MerchantRequest,
 } from "@/hooks/use-supply-store-inventory";
 
@@ -173,20 +174,27 @@ function StrategyTab() {
 
   const { activeStores } = useStores();
   const { data: policies = [] } = useReplenishmentPolicies();
+  const { data: thresholdItems = [] } = useThresholdOverview();
   const batchApplyMutation = useBatchApplyPolicy();
 
   // Deduplicate policies by materialId for summary table
-  const materialSummary = useMemo(() => {
-    const map = new Map<string, typeof policies[0]>();
-    policies.forEach((p) => { if (!map.has(p.materialId)) map.set(p.materialId, p); });
-    return Array.from(map.values());
-  }, [policies]);
-
   const filteredStores = activeStores.filter((s) =>
     s.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const selectedMaterial = materialSummary.find((m) => m.materialId === selectedMaterialId);
+  const thresholdPlaceholder = useMemo(() => {
+    if (selectedStoreIds.size === 0 || !selectedMaterialId) return { restock: "", shutdown: "" };
+    const relevant = policies.filter(
+      (p) => p.materialId === selectedMaterialId && selectedStoreIds.has(p.storeId)
+    );
+    if (relevant.length === 0) return { restock: "", shutdown: "" };
+    const restockSet = new Set(relevant.map((p) => p.restockPct));
+    const shutdownSet = new Set(relevant.map((p) => p.shutdownPct));
+    return {
+      restock: restockSet.size === 1 ? `当前 ${[...restockSet][0]}%` : "",
+      shutdown: shutdownSet.size === 1 ? `当前 ${[...shutdownSet][0]}%` : "",
+    };
+  }, [policies, selectedMaterialId, selectedStoreIds]);
 
   const toggleStore = (id: string) => {
     const next = new Set(selectedStoreIds);
@@ -231,13 +239,17 @@ function StrategyTab() {
               </tr>
             </thead>
             <tbody>
-              {materialSummary.map((m) => (
+              {thresholdItems.map((m) => (
                 <tr key={m.materialId} className="border-b border-[#222]">
                   <td className="p-2 text-foreground">{m.materialName}</td>
                   <td className="p-2 text-right font-mono text-yellow-400">{m.restockPct}%</td>
                   <td className="p-2 text-right font-mono text-red-400">{m.shutdownPct}%</td>
-                  <td className="p-2 text-right font-mono text-muted-foreground">{m.fullCapacity.toLocaleString()}</td>
-                  <td className="p-2 text-right font-mono text-muted-foreground">{m.mpu}</td>
+                  <td className="p-2 text-right font-mono text-muted-foreground">
+                    {m.fullCapacity != null ? `${m.fullCapacity.toLocaleString()} ${m.unitUsage}` : '—'}
+                  </td>
+                  <td className="p-2 text-right font-mono text-muted-foreground">
+                    {m.mpu != null ? `${m.mpu} ${m.unitUsage}/${m.unitPurchase}` : '—'}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -281,26 +293,26 @@ function StrategyTab() {
               <Select value={selectedMaterialId} onValueChange={setSelectedMaterialId}>
                 <SelectTrigger className="bg-[#0a0a0a] border-[#333]"><SelectValue placeholder="选择物料" /></SelectTrigger>
                 <SelectContent>
-                  {materialSummary.map((m) => <SelectItem key={m.materialId} value={m.materialId}>{m.materialName}</SelectItem>)}
+                  {thresholdItems.map((m) => <SelectItem key={m.materialId} value={m.materialId}>{m.materialName}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label className="text-xs text-muted-foreground">备货阈值 (%)</Label>
-                <Input type="number" value={restockVal} onChange={(e) => setRestockVal(e.target.value)} placeholder={selectedMaterial ? `当前 ${selectedMaterial.restockPct}%` : ""} className="bg-[#0a0a0a] border-[#333]" />
+                <Input type="number" value={restockVal} onChange={(e) => setRestockVal(e.target.value)} placeholder={thresholdPlaceholder.restock} className="bg-[#0a0a0a] border-[#333]" />
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">熔断阈值 (%)</Label>
-                <Input type="number" value={shutdownVal} onChange={(e) => setShutdownVal(e.target.value)} placeholder={selectedMaterial ? `当前 ${selectedMaterial.shutdownPct}%` : ""} className="bg-[#0a0a0a] border-[#333]" />
+                <Input type="number" value={shutdownVal} onChange={(e) => setShutdownVal(e.target.value)} placeholder={thresholdPlaceholder.shutdown} className="bg-[#0a0a0a] border-[#333]" />
               </div>
             </div>
+            <p className="text-xs text-muted-foreground/60">
+              阈值为各门店与物料的独立配置，留空表示不修改该项；批量应用将覆盖所选门店的现有设置。
+            </p>
             <Button onClick={handleApply} disabled={batchApplyMutation.isPending} className="w-full">
               {batchApplyMutation.isPending ? "应用中..." : `一键应用到 ${selectedStoreIds.size} 家门店`}
             </Button>
-            <p className="text-xs text-muted-foreground/60 text-center">
-              MPU / 满载容量 由后端物料配置维护，如需调整请联系系统管理员
-            </p>
           </CardContent>
         </Card>
       </div>
@@ -311,13 +323,13 @@ function StrategyTab() {
 // ── Tab 3: Smart Replenish ────────────────────────────────────────────────────
 
 function SmartReplenishTab() {
-  const [autoMode, setAutoMode] = useState(false);
   const [expandedStore, setExpandedStore] = useState<string | null>(null);
   const [selectedStores, setSelectedStores] = useState<Set<string>>(new Set());
   const [editOverrides, setEditOverrides] = useState<Record<string, Record<string, number>>>({});
   const [deadlineDialogOpen, setDeadlineDialogOpen] = useState(false);
   const [pendingStores, setPendingStores] = useState<Array<{ storeId: string; materials: Array<{ materialId: string; finalQty: number }> }>>([]);
 
+  const { data: autoMode = false } = useAutoMode();
   const { data } = useReplenishmentSuggestions();
   const setAutoModeMutation = useSetAutoMode();
   const dispatchMutation = useDispatchReplenishment();
@@ -329,7 +341,6 @@ function SmartReplenishTab() {
 
   const handleAutoModeChange = (enabled: boolean) => {
     setAutoModeMutation.mutate(enabled, {
-      onSuccess: () => setAutoMode(enabled),
       onError: () => toast.error("切换失败"),
     });
   };
@@ -452,20 +463,23 @@ function SmartReplenishTab() {
                             const editVal = getFinalQty(order.storeId, mat.materialId, mat.finalQty);
                             return (
                               <tr key={mat.materialId} className="border-b border-[#222]">
-                                <td className="p-3 text-foreground">{mat.materialName} <span className="text-muted-foreground text-xs">({mat.unitPurchase})</span></td>
-                                <td className="p-3 text-right font-mono text-foreground">{mat.currentQty.toLocaleString()}</td>
-                                <td className="p-3 text-right font-mono text-muted-foreground">{mat.fullCapacity.toLocaleString()}</td>
-                                <td className={`p-3 text-right font-mono ${mat.gap > 0 ? "text-yellow-400" : "text-green-400"}`}>{mat.gap > 0 ? mat.gap.toLocaleString() : "0"}</td>
-                                <td className="p-3 text-right font-mono text-primary">{mat.suggestedQty.toLocaleString()}</td>
+                                <td className="p-3 text-foreground">{mat.materialName}</td>
+                                <td className="p-3 text-right font-mono text-foreground">{mat.currentQty.toLocaleString()} <span className="text-muted-foreground text-xs">{mat.unitUsage}</span></td>
+                                <td className="p-3 text-right font-mono text-muted-foreground">{mat.fullCapacity.toLocaleString()} <span className="text-xs">{mat.unitUsage}</span></td>
+                                <td className={`p-3 text-right font-mono ${mat.gap > 0 ? "text-yellow-400" : "text-green-400"}`}>{mat.gap > 0 ? mat.gap.toLocaleString() : "0"} <span className="text-muted-foreground text-xs">{mat.unitUsage}</span></td>
+                                <td className="p-3 text-right font-mono text-primary">{mat.suggestedQty.toLocaleString()} <span className="text-muted-foreground text-xs">{mat.unitPurchase}</span></td>
                                 <td className="p-3 text-right">
-                                  <Input
-                                    type="number" value={editVal}
-                                    className="w-24 ml-auto bg-[#0a0a0a] border-[#333] text-right font-mono"
-                                    onChange={(e) => setEditOverrides((prev) => ({
-                                      ...prev,
-                                      [order.storeId]: { ...prev[order.storeId], [mat.materialId]: Math.max(0, Number(e.target.value)) },
-                                    }))}
-                                  />
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Input
+                                      type="number" value={editVal}
+                                      className="w-24 bg-[#0a0a0a] border-[#333] text-right font-mono"
+                                      onChange={(e) => setEditOverrides((prev) => ({
+                                        ...prev,
+                                        [order.storeId]: { ...prev[order.storeId], [mat.materialId]: Math.max(0, Number(e.target.value)) },
+                                      }))}
+                                    />
+                                    <span className="text-muted-foreground text-xs">{mat.unitPurchase}</span>
+                                  </div>
                                 </td>
                               </tr>
                             );
@@ -623,8 +637,8 @@ function MerchantRequestsTab() {
                           return (
                             <tr key={item.materialId} className="border-b border-[#222]">
                               <td className="p-3 text-foreground">{item.materialName}</td>
-                              <td className="p-3 text-right font-mono text-primary font-bold">{item.requestQty.toLocaleString()}</td>
-                              <td className="p-3 text-right font-mono text-muted-foreground">{item.theoreticalQty?.toLocaleString() ?? "-"}</td>
+                              <td className="p-3 text-right font-mono text-primary font-bold">{item.requestQty.toLocaleString()} <span className="text-muted-foreground text-xs font-normal">{item.unitPurchase}</span></td>
+                              <td className="p-3 text-right font-mono text-muted-foreground">{item.theoreticalQty?.toLocaleString() ?? "-"}{item.theoreticalQty != null && item.unitUsage ? <span className="text-xs ml-1">{item.unitUsage}</span> : null}</td>
                               <td className="p-3 text-center">
                                 {item.stockpileSuspicion ? (
                                   <Badge variant="outline" className="bg-yellow-500/20 text-yellow-400 border-yellow-500/30 text-xs">
@@ -634,17 +648,20 @@ function MerchantRequestsTab() {
                               </td>
                               <td className="p-3 text-right">
                                 {req.status === "pending" ? (
-                                  <Input
-                                    type="number" value={editVal}
-                                    className="w-24 ml-auto bg-[#0a0a0a] border-[#333] text-right font-mono"
-                                    onClick={(e) => e.stopPropagation()}
-                                    onChange={(e) => setEditingApproval((prev) => ({
-                                      ...prev,
-                                      [req.id]: { ...prev[req.id], [item.materialId]: Math.max(0, Number(e.target.value)) },
-                                    }))}
-                                  />
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Input
+                                      type="number" value={editVal}
+                                      className="w-24 bg-[#0a0a0a] border-[#333] text-right font-mono"
+                                      onClick={(e) => e.stopPropagation()}
+                                      onChange={(e) => setEditingApproval((prev) => ({
+                                        ...prev,
+                                        [req.id]: { ...prev[req.id], [item.materialId]: Math.max(0, Number(e.target.value)) },
+                                      }))}
+                                    />
+                                    <span className="text-muted-foreground text-xs">{item.unitPurchase}</span>
+                                  </div>
                                 ) : (
-                                  <span className="font-mono text-foreground">{(item.approvedQty ?? 0).toLocaleString()}</span>
+                                  <span className="font-mono text-foreground">{(item.approvedQty ?? 0).toLocaleString()} <span className="text-muted-foreground text-xs font-normal">{item.unitPurchase}</span></span>
                                 )}
                               </td>
                             </tr>

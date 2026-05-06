@@ -1,6 +1,6 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Warehouse, PackagePlus, Truck, FileText, Plus, Printer } from "lucide-react";
+import { ArrowLeft, Warehouse, PackagePlus, Truck, FileText, Plus, Printer, HelpCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useMaterials } from "@/hooks/use-supply-sku";
 import { DeadlineDialog } from "@/components/supply/DeadlineDialog";
 import {
@@ -46,17 +47,6 @@ function StockOverview() {
     );
   };
 
-  const sevenDaysLater = new Date(Date.now() + 7 * 86400000);
-  const now = new Date();
-
-  function getExpiryStatus(expiryDate?: string | null): { label: string; cls: string } {
-    if (!expiryDate) return { label: "正常", cls: "bg-green-500/20 text-green-400 border-green-500/30" };
-    const exp = new Date(expiryDate);
-    if (exp <= now) return { label: "过期", cls: "bg-red-500/20 text-red-400 border-red-500/30" };
-    if (exp <= sevenDaysLater) return { label: "临期", cls: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30" };
-    return { label: "正常", cls: "bg-green-500/20 text-green-400 border-green-500/30" };
-  }
-
   return (
     <div className="space-y-4">
       <div className="overflow-x-hidden">
@@ -66,24 +56,33 @@ function StockOverview() {
               <th className="py-3 px-3 font-medium">物料名称</th>
               <th className="py-3 px-3 font-medium">库存单位</th>
               <th className="py-3 px-3 font-medium text-right">当前库存/待配送</th>
-              <th className="py-3 px-3 font-medium text-right">加权均价</th>
-              <th className="py-3 px-3 font-medium">批次号</th>
-              <th className="py-3 px-3 font-medium">生产日期</th>
-              <th className="py-3 px-3 font-medium">保质期至</th>
-              <th className="py-3 px-3 font-medium text-center">状态</th>
+              <th className="py-3 px-3 font-medium text-right">
+                <span className="inline-flex items-center gap-1">
+                  加权均价
+                  <TooltipProvider delayDuration={200}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <HelpCircle className="w-3.5 h-3.5 text-muted-foreground/60 hover:text-muted-foreground cursor-help transition-colors" />
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom" className="max-w-xs text-xs leading-relaxed">
+                        <p className="font-medium mb-1">移动加权平均法</p>
+                        <p>新均价 = (原库存量 × 原均价 + 本次入库量 × 本次单价折算) ÷ (原库存量 + 本次入库量)</p>
+                        <p className="mt-1 text-muted-foreground">每次入库时自动重新计算。出库时仅减少库存数量，不影响均价。</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </span>
+              </th>
               <th className="py-3 px-3 font-medium text-center">操作</th>
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
-              <tr><td colSpan={9} className="py-12 text-center text-muted-foreground">加载中...</td></tr>
+              <tr><td colSpan={6} className="py-12 text-center text-muted-foreground">加载中...</td></tr>
             ) : inventory.length === 0 ? (
-              <tr><td colSpan={9} className="py-12 text-center text-muted-foreground">暂无库存数据，请先完成采购入库</td></tr>
+              <tr><td colSpan={6} className="py-12 text-center text-muted-foreground">暂无库存数据，请先完成采购入库</td></tr>
             ) : (
               inventory.map((item) => {
-                const isExpiringSoon = item.batchExpiryDate &&
-                  new Date(item.batchExpiryDate) < sevenDaysLater;
-                const expiryStatus = getExpiryStatus(item.batchExpiryDate);
                 return (
                   <tr key={item.id} className="border-b border-border/10 hover:bg-muted/5 transition-colors">
                     <td className="py-3 px-3 font-medium text-foreground">{item.materialName}</td>
@@ -95,20 +94,6 @@ function StockOverview() {
                       )}
                     </td>
                     <td className="py-3 px-3 text-right font-mono text-foreground">¥{item.weightedAvgPrice.toFixed(2)}</td>
-                    <td className="py-3 px-3 text-muted-foreground">{item.batchNo || "-"}</td>
-                    <td className="py-3 px-3 text-muted-foreground">{item.batchProductionDate?.slice(0, 10) || "-"}</td>
-                    <td className="py-3 px-3">
-                      {item.batchExpiryDate ? (
-                        <span className={isExpiringSoon ? "text-destructive font-medium" : "text-muted-foreground"}>
-                          {item.batchExpiryDate.slice(0, 10)} {isExpiringSoon && "⚠"}
-                        </span>
-                      ) : "-"}
-                    </td>
-                    <td className="py-3 px-3 text-center">
-                      <Badge variant="outline" className={`text-xs ${expiryStatus.cls}`}>
-                        {expiryStatus.label}
-                      </Badge>
-                    </td>
                     <td className="py-3 px-3 text-center">
                       <Button
                         variant="ghost" size="sm" className="text-xs"
@@ -278,7 +263,7 @@ function InboundManagement() {
         </Dialog>
       </div>
 
-      <div className="overflow-x-hidden overflow-y-auto">
+      <div className="overflow-x-hidden overflow-y-auto max-h-[calc(100vh-320px)]">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border/30 text-muted-foreground text-left">
@@ -385,12 +370,14 @@ function OutboundExecution() {
   const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
     pending: { label: "待发货", variant: "destructive" },
     shipped: { label: "待配送", variant: "default" },
+    delivered: { label: "已送达", variant: "secondary" },
     received: { label: "已签收", variant: "secondary" },
   };
 
   const statusGroups = [
     { key: "pending", title: "待发货", icon: "📦" },
     { key: "shipped", title: "待配送", icon: "🚚" },
+    { key: "delivered", title: "已送达", icon: "📬" },
     { key: "received", title: "已签收", icon: "✅" },
   ];
 
@@ -400,7 +387,7 @@ function OutboundExecution() {
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 overflow-y-auto max-h-[calc(100vh-220px)]">
       {isLoading ? (
         <p className="text-center text-muted-foreground py-12">加载中...</p>
       ) : outbounds.length === 0 ? (
@@ -490,7 +477,7 @@ function DirectLedger() {
 
   return (
     <div className="space-y-4">
-      <div className="overflow-x-hidden overflow-y-auto">
+      <div className="overflow-x-hidden overflow-y-auto max-h-[calc(100vh-280px)]">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border/30 text-muted-foreground text-left">

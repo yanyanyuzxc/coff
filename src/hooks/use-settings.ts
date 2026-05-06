@@ -10,11 +10,15 @@ import type {
 
 export interface SystemSettingsResponse {
   serviceRadiusMeters: number
+  dosMeltdownThreshold: number
+  dosWarningThreshold: number
   updatedAt: string | null
 }
 
 export interface UpdateSystemSettingsRequest {
-  serviceRadiusMeters: number
+  serviceRadiusMeters?: number
+  dosMeltdownThreshold?: number
+  dosWarningThreshold?: number
 }
 
 const systemSettingsKey = ['settings', 'system'] as const

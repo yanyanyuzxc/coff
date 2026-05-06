@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Package, Layers, Tags, Check, AlertTriangle, Pencil, Trash2, RefreshCw, PenLine } from "lucide-react";
+import { Search, Plus, Package, Layers, Tags, Check, AlertTriangle, Pencil, Trash2, RefreshCw, PenLine, ArrowLeft } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -34,6 +34,7 @@ const MAIN_CATEGORY_LABELS: Record<string, string> = {
   syrup: "食材",
   food: "食材",
   package: "包材",
+  packaging: "包材",
   other: "其他",
 };
 
@@ -131,6 +132,9 @@ export default function SupplySKU() {
   return (
     <div className="h-full space-y-4">
       <div className="flex items-center gap-3">
+        <Link to="/supply" className="text-muted-foreground hover:text-foreground transition-colors">
+          <ArrowLeft className="w-5 h-5" />
+        </Link>
         <Package className="w-6 h-6 text-primary" />
         <h1 className="text-2xl font-bold text-foreground">SKU 主数据</h1>
       </div>
@@ -340,15 +344,37 @@ export default function SupplySKU() {
                         <td className="px-3 py-2">
                           <div className="flex gap-1">
                             <MaterialDialog material={material} />
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                              onClick={() => deleteMaterialMutation.mutate(material.id)}
-                              disabled={deleteMaterialMutation.isPending}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                  disabled={deleteMaterialMutation.isPending}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent className="bg-card border-border">
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>删除原物料</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    确认删除「{material.name}」？若该物料已被 BOM 引用，后端将拒绝此操作。
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>取消</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    className="bg-destructive hover:bg-destructive/90"
+                                    onClick={() => deleteMaterialMutation.mutate(material.id, {
+                                      onError: (e: Error) => toast.error(e.message || "删除失败"),
+                                    })}
+                                  >
+                                    删除
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           </div>
                         </td>
                       </tr>
@@ -511,13 +537,13 @@ function ProductDialog({ product }: { product?: Product }) {
 
 const MAIN_LABEL_TO_ENG: Record<string, string> = {
   "食材": "food",
-  "包材": "package",
+  "包材": "packaging",
   "其他": "other",
 };
 
 const SUB_LABEL_TO_ENG: Record<string, string> = {
   "咖啡豆": "bean",
-  "乳制品": "dairy",
+  "乳制品": "milk",
   "糖浆": "syrup",
   "杯具": "cup",
   "打包物": "packaging",
@@ -527,7 +553,7 @@ const SUB_LABEL_TO_ENG: Record<string, string> = {
 function mapToCategory(mainLabel: string, subLabel: string): string {
   const sub = SUB_LABEL_TO_ENG[subLabel] ?? "other";
   if (sub === "bean") return "bean";
-  if (sub === "dairy") return "dairy";
+  if (sub === "milk") return "milk";
   if (sub === "syrup") return "syrup";
   if (mainLabel === "包材") return "packaging";
   return "other";
@@ -555,6 +581,9 @@ function MaterialDialog({ material }: { material?: Material }) {
   const [conversionRate, setConversionRate] = useState(material?.conversionRate?.toString() || "1");
   const [supplyMode, setSupplyMode] = useState(toSupplyModeLabel(material?.supplyMode || "") || "统配");
   const [purchasePrice, setPurchasePrice] = useState("");
+  const [fullCapacity, setFullCapacity] = useState(material?.fullCapacity?.toString() || "");
+  const [defaultRestockPct, setDefaultRestockPct] = useState(material?.defaultRestockPct?.toString() || "");
+  const [defaultShutdownPct, setDefaultShutdownPct] = useState(material?.defaultShutdownPct?.toString() || "");
 
   const isEdit = !!material;
   const isDirect = supplyMode === "直供";
@@ -614,13 +643,22 @@ function MaterialDialog({ material }: { material?: Material }) {
       payload.purchasePrice = pp;
     }
 
+    const fc = parseFloat(fullCapacity);
+    if (!isNaN(fc) && fullCapacity !== "") payload.fullCapacity = fc;
+
+    const rp = parseFloat(defaultRestockPct);
+    const sp = parseFloat(defaultShutdownPct);
+    if (!isNaN(rp) && defaultRestockPct !== "") payload.defaultRestockPct = rp;
+    if (!isNaN(sp) && defaultShutdownPct !== "") payload.defaultShutdownPct = sp;
+
     const onSuccess = () => {
       toast.success(isEdit ? "物料已更新" : "物料已添加");
       setOpen(false);
       if (!isEdit) {
         setName(""); setMainCategory("食材"); setSubCategory("咖啡豆");
         setUnitPurchase("箱"); setUnitUsage("g"); setConversionRate("1");
-        setSupplyMode("统配"); setPurchasePrice("");
+        setSupplyMode("统配"); setPurchasePrice(""); setFullCapacity("");
+        setDefaultRestockPct(""); setDefaultShutdownPct("");
       }
     };
     const onError = (err: Error) => toast.error(err.message || "操作失败");
@@ -643,7 +681,7 @@ function MaterialDialog({ material }: { material?: Material }) {
       </DialogTrigger>
       <DialogContent className="bg-card border-border sm:max-w-lg">
         <DialogHeader><DialogTitle>{isEdit ? "编辑物料" : "新增物料"}</DialogTitle></DialogHeader>
-        <div className="space-y-5 pt-4">
+        <div className="space-y-5 pt-4 overflow-y-auto max-h-[70vh] pr-1">
           {/* Section: 分类信息 */}
           <div className="space-y-3 p-3 rounded-lg border border-border bg-secondary/10">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">分类信息</p>
@@ -714,6 +752,17 @@ function MaterialDialog({ material }: { material?: Material }) {
                 1 {unitPurchase} = {conversionRate} {unitUsage}
               </p>
             )}
+            <div className="space-y-1.5">
+              <Label className="text-xs">满载容量（{unitUsage}）</Label>
+              <Input
+                type="number"
+                value={fullCapacity}
+                onChange={(e) => setFullCapacity(e.target.value)}
+                placeholder="如：1000"
+                className="bg-background border-border"
+              />
+              <p className="text-[11px] text-muted-foreground/70">门店策略配置中使用的满载基准值，留空表示不设置</p>
+            </div>
           </div>
 
           {/* Section: 采购单价 */}
@@ -749,6 +798,34 @@ function MaterialDialog({ material }: { material?: Material }) {
                 <p className="text-[11px] text-muted-foreground/70 italic">🔄 单价由「总部库存管理 → 采购入库」自动加权核算</p>
               </div>
             )}
+          </div>
+
+          {/* Section: 默认阈值 */}
+          <div className="space-y-3 p-3 rounded-lg border border-border bg-secondary/10">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">默认阈值</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">默认备货线 (%)</Label>
+                <Input
+                  type="number"
+                  value={defaultRestockPct}
+                  onChange={(e) => setDefaultRestockPct(e.target.value)}
+                  placeholder="如：60"
+                  className="bg-background border-border"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">默认熔断线 (%)</Label>
+                <Input
+                  type="number"
+                  value={defaultShutdownPct}
+                  onChange={(e) => setDefaultShutdownPct(e.target.value)}
+                  placeholder="如：20"
+                  className="bg-background border-border"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-muted-foreground/70">新门店首次配置策略时将以此为默认值，留空表示不设默认</p>
           </div>
 
           <Button onClick={handleSave} disabled={!name.trim() || isPending} className="w-full bg-primary hover:bg-primary/90">

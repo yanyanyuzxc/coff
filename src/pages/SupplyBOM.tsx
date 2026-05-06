@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Plus, Save, Trash2, Coffee, Package } from "lucide-react";
+import { useSearchParams, Link } from "react-router-dom";
+import { Plus, Save, Trash2, Coffee, Package, ArrowLeft } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -95,7 +95,15 @@ export default function SupplyBOM() {
   };
 
   return (
-    <div className="h-full flex gap-4">
+    <div className="h-full space-y-4">
+      <div className="flex items-center gap-3">
+        <Link to="/supply" className="text-muted-foreground hover:text-foreground transition-colors">
+          <ArrowLeft className="w-5 h-5" />
+        </Link>
+        <Coffee className="w-6 h-6 text-primary" />
+        <h1 className="text-2xl font-bold text-foreground">BOM 配方配置</h1>
+      </div>
+      <div className="flex-1 flex gap-4 min-h-0">
       {/* Left: Product List */}
       <Card className="w-64 shrink-0 bg-card border-border">
         <CardHeader className="pb-3">
@@ -301,6 +309,7 @@ export default function SupplyBOM() {
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

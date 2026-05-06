@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Box, FileText, BarChart3, ClipboardList, Truck, Package, ShoppingCart, Warehouse, Store } from "lucide-react";
+import { Box, FileText, BarChart3, ClipboardList, Truck, Package, ShoppingCart, Warehouse, Store, BoxSelect } from "lucide-react";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const supplyModules = [
@@ -26,6 +26,12 @@ const supplyModules = [
     description: "门店库存监控、策略配置、智能推配与盘点审计",
     icon: Store,
     path: "/supply/store-inventory",
+  },
+  {
+    title: "打包规则",
+    description: "袋型容量配置，控制出餐打包逻辑",
+    icon: BoxSelect,
+    path: "/supply/packing-rules",
   },
 ];
 

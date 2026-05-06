@@ -5,6 +5,7 @@ import { triggerBlobDownload } from '@/lib/utils'
 export interface ReplenishmentMaterial {
   materialId: string
   materialName: string
+  unitUsage: string
   unitPurchase: string
   currentQty: number
   fullCapacity: number

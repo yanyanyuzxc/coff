@@ -33,6 +33,8 @@ export interface Material {
   fullCapacity?: number
   iconUrl?: string | null
   usagePerCup?: number
+  defaultRestockPct?: number | null
+  defaultShutdownPct?: number | null
 }
 
 interface CreateProductPayload {
@@ -63,6 +65,8 @@ interface CreateMaterialPayload {
   fullCapacity?: number
   iconUrl?: string | null
   usagePerCup?: number
+  defaultRestockPct?: number
+  defaultShutdownPct?: number
 }
 
 // ── Products ─────────────────────────────────────────────────────────────────

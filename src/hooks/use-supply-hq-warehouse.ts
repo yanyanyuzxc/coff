@@ -11,9 +11,6 @@ export interface HqInventoryItem {
   currentQty: number
   pendingShipmentQty: number
   weightedAvgPrice: number
-  batchNo: string | null
-  batchProductionDate: string | null
-  batchExpiryDate: string | null
 }
 
 export function useHqInventory() {

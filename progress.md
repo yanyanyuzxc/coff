@@ -31,6 +31,7 @@
 | 供应链 - 总仓 | `/supply/hq-warehouse` | 全 Mock | ✅ 已完成 | 对接 `GET/POST hq-inventory/adjust`、`GET/POST hq-inbounds`、`GET hq-outbounds`、`POST .../ship`、`GET .../delivery-note`（JSON→打印）、`GET direct-supply-ledger`；移除全部 Supabase 多表操作；pendingShipmentQty 内嵌库存列表无需单独查询 |
 | 供应链 - 门店库存 | `/supply/store-inventory` | 全 Mock | ✅ 已完成 | 对接 dos-snapshot(看板)、replenishment-policies/batch-apply(策略)、replenishment-suggestions+dispatch+auto-mode(推配)、merchant-requests CRUD+export(要货)、stocktake/confirm+export(盘点)；移除全部 Mock 常量和 initStores/initRequests；复用已有 hook |
 | 设置 | `/settings` | — | ✅ 已完成 | 对接 `GET/PUT/DELETE /supply/sku-share-configs`（SKU分成）+ `GET/PUT /settings`（服务距离）+ `GET/POST/PUT/DELETE /supply/categories`（产品分类 CRUD）；左侧导航三个板块；SKU分成支持 RATE/FIXED_AMOUNT 双模式行内编辑；服务距离支持行内编辑，范围 100~100000 m；产品分类支持新增/编辑/删除，含中英文名称和排序值 |
+| 供应链 - 打包规则 | `/supply/packing-rules` | — | ✅ 已完成 | 对接 `GET/POST /packaging-rules`、`PUT/DELETE /packaging-rules/{id}`；表格展示物料名称/容量/启用状态，支持新增（打包物类型物料下拉过滤）、启用/禁用切换、删除确认弹框 |
 
 ## 状态说明
 

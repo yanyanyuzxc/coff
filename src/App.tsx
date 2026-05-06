@@ -19,6 +19,7 @@ import SupplyPush from "./pages/SupplyPush";
 import SupplyAdjust from "./pages/SupplyAdjust";
 import SupplyHQWarehouse from "./pages/SupplyHQWarehouse";
 import SupplyStoreInventory from "./pages/SupplyStoreInventory";
+import SupplyPackingRules from "./pages/SupplyPackingRules";
 
 
 import Marketing from "./pages/Marketing";
@@ -69,6 +70,7 @@ const App = () => (
           <Route path="/supply/adjust" element={<ProtectedPage><SupplyAdjust /></ProtectedPage>} />
           <Route path="/supply/hq-warehouse" element={<ProtectedPage><SupplyHQWarehouse /></ProtectedPage>} />
           <Route path="/supply/store-inventory" element={<ProtectedPage><SupplyStoreInventory /></ProtectedPage>} />
+          <Route path="/supply/packing-rules" element={<ProtectedPage><SupplyPackingRules /></ProtectedPage>} />
           <Route path="/marketing" element={<ProtectedPage><Marketing /></ProtectedPage>} />
           <Route path="/finance" element={<ProtectedPage><Finance /></ProtectedPage>} />
           <Route path="/settings" element={<ProtectedPage><SettingsPage /></ProtectedPage>} />

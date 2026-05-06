@@ -29,8 +29,8 @@ bun run test     # 运行全部测试（Vitest）
 
 ## 后端 API 规范
 
-- **接口文档（主）：** `docs/api-docs.json`（OpenAPI 3.0，110 个接口，20 个控制器）
-- **接口文档（补充）：** `docs/API/*.yaml`，当 `api-docs.json` 中找不到所需接口时，优先查对应模块的 yaml 文件：
+- **接口文档（主）：** `docs/api-docs..yaml`（OpenAPI 3.0，110 个接口，20 个控制器）
+- **接口文档（补充）：** `docs/API/*.yaml`，当 `api-docs..yaml` 中找不到所需接口时，优先查对应模块的 yaml 文件：
 
 | 模块 | 文件 |
 |---|---|
