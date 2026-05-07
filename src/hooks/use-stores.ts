@@ -127,10 +127,14 @@ interface JoinApplicationListResponse {
 export function useStores() {
   const query = useQuery({
     queryKey: ['stores'],
-    queryFn: () => request.get<StoreListResponse>('/stores'),
+    queryFn: () =>
+      request.get<StoreListResponse>('/stores', {
+        params: { page: 1, pageSize: 200 },
+      }),
   })
 
   const stores = query.data?.items ?? []
+  const total = query.data?.total ?? 0
   const activeStores = stores.filter((s) => s.status === 'active')
 
   return {
@@ -138,7 +142,7 @@ export function useStores() {
     loading: query.isLoading,
     isError: query.isError,
     activeStores,
-    totalCount: stores.length,
+    totalCount: total,
     activeCount: activeStores.length,
   }
 }

@@ -119,7 +119,7 @@ export function CouponTemplates() {
                 <TableCell className="font-medium">{c.name}</TableCell>
                 <TableCell>{typeLabels[c.type] ?? c.type}</TableCell>
                 <TableCell className="numeric">
-                  {c.type === "discount" ? `${c.value}折` : `¥${c.value}`}
+                  {c.type === "discount" ? `${(c.value * 10)}折` : `¥${c.value}`}
                 </TableCell>
                 <TableCell className="numeric">¥{c.minOrder ?? 0}</TableCell>
                 <TableCell className="numeric">

@@ -14,7 +14,10 @@
       "Bash(grep -v \"^D:\\\\\\\\\")",
       "Bash(npx eslint *)",
       "Bash(python *)",
-      "Bash(git diff *)"
+      "Bash(git diff *)",
+      "mcp__plugin_chrome-devtools-mcp_chrome-devtools__evaluate_script",
+      "mcp__plugin_chrome-devtools-mcp_chrome-devtools__take_screenshot",
+      "mcp__plugin_chrome-devtools-mcp_chrome-devtools__navigate_page"
     ]
   }
 }
