@@ -6,7 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Loader2, Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { useSegmentCoupons, useSendCoupon, type UserSegment, SEGMENT_COLORS } from "@/hooks/use-users";
+import { useSendCoupon, type UserSegment, SEGMENT_COLORS } from "@/hooks/use-users";
+import { useCoupons } from "@/hooks/use-marketing";
 
 interface CouponDialogProps {
   open: boolean;
@@ -17,9 +18,8 @@ interface CouponDialogProps {
 export function CouponDialog({ open, onOpenChange, segment }: CouponDialogProps) {
   const [selectedCoupon, setSelectedCoupon] = useState<string>("");
 
-  const { data: couponOptions = [], isLoading: loadingCoupons } = useSegmentCoupons(
-    open ? (segment?.id ?? null) : null
-  );
+  const { data: couponData, isLoading: loadingCoupons } = useCoupons(1, 100);
+  const couponOptions = (couponData?.items ?? []).filter((c) => c.status === "active");
   const sendCoupon = useSendCoupon();
 
   const handleSubmit = () => {
@@ -82,7 +82,7 @@ export function CouponDialog({ open, onOpenChange, segment }: CouponDialogProps)
             ) : couponOptions.length === 0 ? (
               <div className="flex flex-col items-center py-6 gap-2">
                 <Inbox className="w-6 h-6 text-[#6B7280]" />
-                <span className="text-xs text-[#6B7280]">该分层暂无可用券种</span>
+                <span className="text-xs text-[#6B7280]">暂无可用券模板</span>
               </div>
             ) : (
               <RadioGroup value={selectedCoupon} onValueChange={setSelectedCoupon} className="space-y-2">
@@ -103,7 +103,9 @@ export function CouponDialog({ open, onOpenChange, segment }: CouponDialogProps)
                           <div className={cn("text-sm font-medium transition-colors", isSelected ? "text-white" : "text-[#9CA3AF]")}>
                             {coupon.name}
                           </div>
-                          <div className="text-[11px] text-[#6B7280] truncate">{coupon.description}</div>
+                          <div className="text-[11px] text-[#6B7280] truncate">
+                            面值 ¥{coupon.value}{coupon.minOrder > 0 ? ` · 满${coupon.minOrder}可用` : " · 无门槛"}
+                          </div>
                         </div>
                         <div
                           className={cn(

@@ -53,7 +53,7 @@ function KPIRow() {
   ];
 
   return (
-    <div className="grid grid-cols-4 gap-6 h-28">
+    <div className="grid grid-cols-4 gap-6 h-28 shrink-0">
       {kpiData.map((item) => {
         const Icon = item.icon;
         return (
@@ -95,7 +95,7 @@ function ActionZone() {
   }));
 
   return (
-    <div className="grid grid-cols-12 gap-6 h-72">
+    <div className="grid grid-cols-12 gap-6 h-72 shrink-0">
       {/* 左侧：2x2 人群卡片 */}
       <div className="col-span-4 grid grid-cols-2 gap-3">
         {segments.map((seg) => {
@@ -213,7 +213,7 @@ function InsightsRow() {
   const maxTimeValue = timeData.length > 0 ? Math.max(...timeData.map((t) => t.value)) : 0;
 
   return (
-    <div className="grid grid-cols-4 gap-6 h-48">
+    <div className="grid grid-cols-4 gap-6 h-56 shrink-0">
       {/* 性别 */}
       <div className="bg-[#121212] border border-[#333] rounded-xl p-4 flex flex-col">
         <h4 className="text-[10px] text-[#6B7280] uppercase tracking-wider mb-3">性别比例</h4>
@@ -235,7 +235,7 @@ function InsightsRow() {
       {/* 区域 */}
       <div className="bg-[#121212] border border-[#333] rounded-xl p-4 flex flex-col">
         <h4 className="text-[10px] text-[#6B7280] uppercase tracking-wider mb-3">区域 TOP5</h4>
-        <div className="flex-1 flex flex-col justify-center space-y-2">
+        <div className="flex-1 flex flex-col justify-between py-0.5">
           {regionData.map((item, i) => (
             <div key={item.name} className="flex items-center justify-between text-xs">
               <div className="flex items-center gap-2">
@@ -293,7 +293,7 @@ export default function Users() {
       <ActionZone />
       <InsightsRow />
       {/* 第四层: 用户评价 */}
-      <div className="grid grid-cols-2 gap-6 h-64">
+      <div className="grid grid-cols-2 gap-6 h-64 shrink-0">
         <ReviewStatsPanel />
         <NegativeReviewList />
       </div>

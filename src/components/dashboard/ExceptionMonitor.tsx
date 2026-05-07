@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Volume2, VolumeX, Clock, Package, CheckCircle, Server, Star } from "lucide-react";
 import { cn, formatTimeHMS } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -53,6 +53,37 @@ export function ExceptionMonitor() {
   const highSeverityCount = data?.highCount ?? 0;
   const mediumCount = alerts.filter(a => a.severity === "medium").length;
 
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const pausedRef = useRef(false);
+  const scrollPosRef = useRef(0);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const SPEED = 20; // px/s
+    let rafId = 0;
+    let lastTs = 0;
+
+    const step = (ts: number) => {
+      if (!lastTs) lastTs = ts;
+      const dt = ts - lastTs;
+      lastTs = ts;
+
+      const halfHeight = el.scrollHeight / 2;
+      if (!pausedRef.current && halfHeight > el.clientHeight) {
+        scrollPosRef.current += (SPEED * dt) / 1000;
+        if (scrollPosRef.current >= halfHeight) {
+          scrollPosRef.current -= halfHeight;
+        }
+        el.scrollTop = scrollPosRef.current;
+      }
+      rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
   return (
     <div className="bg-card border border-secondary rounded-lg p-3 h-full flex flex-col">
       {/* 标题栏 */}
@@ -91,18 +122,25 @@ export function ExceptionMonitor() {
       </div>
 
       {/* 预警列表 */}
-      <div className="flex-1 overflow-y-auto space-y-1.5 scrollbar-thin">
+      <div
+        ref={scrollRef}
+        onMouseEnter={() => { pausedRef.current = true; }}
+        onMouseLeave={() => { pausedRef.current = false; }}
+        className="flex-1 overflow-y-auto space-y-1.5 scrollbar-thin"
+      >
         {alerts.length === 0 ? (
           <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
             <CheckCircle className="w-4 h-4 mr-2 text-success" />
             暂无预警事件
           </div>
         ) : (
-          alerts.map((alert, index) => {
+          [...alerts, ...alerts].map((alert, index) => {
+            const isClone = index >= alerts.length;
             const { textColor, bgClass, pulse } = getSeverityMeta(alert.severity);
             return (
               <div
-                key={alert.id}
+                key={isClone ? `${alert.id}-clone` : alert.id}
+                aria-hidden={isClone || undefined}
                 className={cn(
                   "relative px-2.5 py-2 rounded text-xs transition-all duration-300 overflow-hidden",
                   bgClass,
