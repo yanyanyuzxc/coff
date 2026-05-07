@@ -35,6 +35,7 @@ export interface Material {
   usagePerCup?: number
   defaultRestockPct?: number | null
   defaultShutdownPct?: number | null
+  supplier?: string | null
 }
 
 interface CreateProductPayload {
@@ -67,6 +68,7 @@ interface CreateMaterialPayload {
   usagePerCup?: number
   defaultRestockPct?: number
   defaultShutdownPct?: number
+  supplier?: string
 }
 
 // ── Products ─────────────────────────────────────────────────────────────────

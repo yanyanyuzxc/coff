@@ -792,6 +792,7 @@ export interface SupplyMaterialResponse {
   fullCapacity?: number
   iconUrl?: string
   usagePerCup?: number
+  supplier?: string
 }
 
 export interface CreateSupplyMaterialRequest {
@@ -809,6 +810,7 @@ export interface CreateSupplyMaterialRequest {
   fullCapacity?: number
   iconUrl?: string
   usagePerCup?: number
+  supplier?: string
 }
 
 export interface UpdateSupplyMaterialRequest {
@@ -825,6 +827,7 @@ export interface UpdateSupplyMaterialRequest {
   fullCapacity?: number
   iconUrl?: string
   usagePerCup?: number
+  supplier?: string
 }
 
 export interface SkuShareConfigResponse {

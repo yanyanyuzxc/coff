@@ -27,7 +27,7 @@ import {
   type Category,
 } from "@/hooks/use-supply-categories";
 
-// English→Chinese label maps (backend uses English keys)
+// Backend stores Chinese values; these maps normalize legacy English keys to Chinese for display
 const MAIN_CATEGORY_LABELS: Record<string, string> = {
   bean: "食材",
   dairy: "食材",
@@ -36,6 +36,8 @@ const MAIN_CATEGORY_LABELS: Record<string, string> = {
   package: "包材",
   packaging: "包材",
   other: "其他",
+  "食材": "食材",
+  "包材": "包材",
 };
 
 const SUB_CATEGORY_LABELS: Record<string, string> = {
@@ -49,6 +51,11 @@ const SUB_CATEGORY_LABELS: Record<string, string> = {
   straw: "打包物",
   packaging: "打包物",
   other: "其他",
+  "咖啡豆": "咖啡豆",
+  "乳制品": "乳制品",
+  "糖浆": "糖浆",
+  "杯具": "杯具",
+  "打包物": "打包物",
 };
 
 function toMainLabel(mainCategory: string): string {
@@ -261,12 +268,13 @@ export default function SupplySKU() {
                  <tr className="border-border">
                   <th className="h-11 px-3 text-left align-middle font-medium text-muted-foreground w-[9%]">一级分类</th>
                   <th className="h-11 px-3 text-left align-middle font-medium text-muted-foreground w-[9%]">二级分类</th>
-                  <th className="h-11 px-3 text-left align-middle font-medium text-muted-foreground w-[16%]">物料名称</th>
-                  <th className="h-11 px-3 text-center align-middle font-medium text-muted-foreground w-[8%]">采购规格</th>
-                  <th className="h-11 px-3 text-center align-middle font-medium text-muted-foreground w-[8%]">消耗规格</th>
-                  <th className="h-11 px-3 text-center align-middle font-medium text-muted-foreground w-[18%]">换算率</th>
-                  <th className="h-11 px-3 text-center align-middle font-medium text-muted-foreground w-[8%]">供货模式</th>
-                  <th className="h-11 px-3 text-right align-middle font-medium text-muted-foreground w-[14%]">
+                  <th className="h-11 px-3 text-left align-middle font-medium text-muted-foreground w-[14%]">物料名称</th>
+                  <th className="h-11 px-3 text-center align-middle font-medium text-muted-foreground w-[7%]">采购规格</th>
+                  <th className="h-11 px-3 text-center align-middle font-medium text-muted-foreground w-[7%]">消耗规格</th>
+                  <th className="h-11 px-3 text-center align-middle font-medium text-muted-foreground w-[16%]">换算率</th>
+                  <th className="h-11 px-3 text-center align-middle font-medium text-muted-foreground w-[7%]">供货模式</th>
+                  <th className="h-11 px-3 text-left align-middle font-medium text-muted-foreground w-[9%]">供应商</th>
+                  <th className="h-11 px-3 text-right align-middle font-medium text-muted-foreground w-[13%]">
                     <span title="统配物料由入库加权计算；直供物料手动定义">单价（消耗单位）</span>
                     <span className="block text-[10px] text-muted-foreground/60 font-normal">（统配只读 / 直供可编辑）</span>
                   </th>
@@ -276,7 +284,7 @@ export default function SupplySKU() {
               <tbody>
                 {groupedMaterials.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="text-center text-muted-foreground py-8">
+                    <td colSpan={9} className="text-center text-muted-foreground py-8">
                       暂无物料数据
                     </td>
                   </tr>
@@ -321,6 +329,9 @@ export default function SupplySKU() {
                           <Badge variant={isDirect ? 'secondary' : 'outline'} className="text-[10px]">
                             {supplyLabel}
                           </Badge>
+                        </td>
+                        <td className="px-3 py-2 text-sm text-muted-foreground truncate">
+                          {material.supplier || <span className="text-muted-foreground/40">—</span>}
                         </td>
                         <td className="px-3 py-2 text-right font-mono text-muted-foreground">
                           <TooltipProvider>
@@ -535,28 +546,15 @@ function ProductDialog({ product }: { product?: Product }) {
 
 // ── Material Dialog ───────────────────────────────────────────────────────────
 
-const MAIN_LABEL_TO_ENG: Record<string, string> = {
-  "食材": "food",
-  "包材": "packaging",
-  "其他": "other",
-};
-
-const SUB_LABEL_TO_ENG: Record<string, string> = {
+const SUB_TO_CATEGORY: Record<string, string> = {
   "咖啡豆": "bean",
   "乳制品": "milk",
   "糖浆": "syrup",
-  "杯具": "cup",
-  "打包物": "packaging",
-  "其他": "other",
 };
 
 function mapToCategory(mainLabel: string, subLabel: string): string {
-  const sub = SUB_LABEL_TO_ENG[subLabel] ?? "other";
-  if (sub === "bean") return "bean";
-  if (sub === "milk") return "milk";
-  if (sub === "syrup") return "syrup";
   if (mainLabel === "包材") return "packaging";
-  return "other";
+  return SUB_TO_CATEGORY[subLabel] ?? "other";
 }
 
 const SUPPLY_MODE_LABEL: Record<string, string> = {
@@ -584,6 +582,7 @@ function MaterialDialog({ material }: { material?: Material }) {
   const [fullCapacity, setFullCapacity] = useState(material?.fullCapacity?.toString() || "");
   const [defaultRestockPct, setDefaultRestockPct] = useState(material?.defaultRestockPct?.toString() || "");
   const [defaultShutdownPct, setDefaultShutdownPct] = useState(material?.defaultShutdownPct?.toString() || "");
+  const [supplier, setSupplier] = useState(material?.supplier || "");
 
   const isEdit = !!material;
   const isDirect = supplyMode === "直供";
@@ -619,22 +618,18 @@ function MaterialDialog({ material }: { material?: Material }) {
     const rateVal = parseFloat(conversionRate);
     if (!rateVal || rateVal <= 0) { toast.error("换算率必须大于0"); return; }
 
-    // Convert Chinese UI labels back to backend English values
-    const mainEng = MAIN_LABEL_TO_ENG[mainCategory] ?? mainCategory;
-    const subEng = SUB_LABEL_TO_ENG[subCategory] ?? subCategory;
-
-    // Map Chinese UI label back to backend English value
     const supplyModeEng = supplyMode === "直供" ? "direct" : "hq";
 
     const payload: Parameters<typeof createMutation.mutate>[0] = {
       name: name.trim(),
-      mainCategory: mainEng,
-      subCategory: subEng,
+      mainCategory,
+      subCategory,
       category: mapToCategory(mainCategory, subCategory),
       unitPurchase: unitPurchase.trim(),
       unitUsage: unitUsage.trim(),
       conversionRate: rateVal,
       supplyMode: supplyModeEng,
+      supplier: isDirect ? (supplier.trim() || undefined) : undefined,
     };
 
     if (isDirect) {
@@ -658,7 +653,7 @@ function MaterialDialog({ material }: { material?: Material }) {
         setName(""); setMainCategory("食材"); setSubCategory("咖啡豆");
         setUnitPurchase("箱"); setUnitUsage("g"); setConversionRate("1");
         setSupplyMode("统配"); setPurchasePrice(""); setFullCapacity("");
-        setDefaultRestockPct(""); setDefaultShutdownPct("");
+        setDefaultRestockPct(""); setDefaultShutdownPct(""); setSupplier("");
       }
     };
     const onError = (err: Error) => toast.error(err.message || "操作失败");
@@ -728,6 +723,12 @@ function MaterialDialog({ material }: { material?: Material }) {
                 </SelectContent>
               </Select>
             </div>
+            {isDirect && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">供应商</Label>
+                <Input value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="如：xxx供应商" className="bg-background border-border" />
+              </div>
+            )}
           </div>
 
           {/* Section: 规格换算 */}
