@@ -4304,6 +4304,8 @@ components:
         defaultShutdownPct:
           type: integer
           format: int32
+        supplier:
+          type: string
     ApiResponseSupplyMaterialResponse:
       type: object
       properties:
@@ -4354,6 +4356,8 @@ components:
         defaultShutdownPct:
           type: integer
           format: int32
+        supplier:
+          type: string
     UpdateCategoryRequest:
       type: object
       properties:
@@ -5074,6 +5078,8 @@ components:
         defaultShutdownPct:
           type: integer
           format: int32
+        supplier:
+          type: string
     InventoryAdjustmentCreateRequest:
       required:
       - actualQty

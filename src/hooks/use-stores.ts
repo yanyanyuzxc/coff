@@ -101,17 +101,37 @@ export interface JoinApplication {
   phone: string
   status: AppStatus
   user_id: string | null
+  created_at: string
+  updated_at: string
+  // 店主信息
+  owner_name: string | null
+  owner_name_en: string | null
+  // 门店基本信息
   store_id: string | null
   store_name: string | null
+  store_name_en: string | null
   store_address: string | null
   store_location_lat: number | null
   store_location_lng: number | null
+  // 门店介绍
+  business_intro: string | null
+  greeting_message: string | null
+  store_features: string | null
+  // 设备与经营
+  coffee_machine_model: string | null
+  grinder_model: string | null
+  daily_peak_cups: number | null
+  business_hours: string | null
+  // 照片与资质
   store_front_photo: string | null
   store_interior_photo: string | null
-  business_intro: string | null
+  store_photo_urls: string[]
+  business_license_url: string | null
+  food_permit_url: string | null
+  health_cert_url: string | null
+  // 审核信息
   review_notes: string | null
-  created_at: string
-  updated_at: string
+  reviewed_at: string | null
 }
 
 interface JoinApplicationListResponse {
@@ -295,6 +315,17 @@ export function useJoinApplications() {
       request.get<JoinApplicationListResponse>('/join-applications', {
         params: { page: 1, pageSize: 50 },
       }),
+  })
+}
+
+// ─── 加盟申请详情 ──────────────────────────────────────────────────────
+
+export function useJoinApplicationDetail(applicationId: string | undefined) {
+  return useQuery({
+    queryKey: ['join-applications', applicationId],
+    queryFn: () =>
+      request.get<JoinApplication>(`/join-applications/${applicationId}`),
+    enabled: !!applicationId,
   })
 }
 

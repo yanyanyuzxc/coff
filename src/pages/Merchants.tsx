@@ -38,7 +38,7 @@ export default function Merchants() {
   const deleteStore = useDeleteStore();
   const { data: applicationsData } = useJoinApplications();
   const pendingAppCount = (applicationsData?.items ?? []).filter(
-    (a) => a.status === "pending_contact" || a.status === "submitted"
+    (a) => a.status === "pending_contact" || a.status === "invited" || a.status === "submitted"
   ).length;
 
   const handleStoreClick = (store: StoreData) => {
