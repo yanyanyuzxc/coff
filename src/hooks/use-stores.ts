@@ -329,14 +329,14 @@ export function useJoinApplicationDetail(applicationId: string | undefined) {
   })
 }
 
-// ─── 发送邀请 ────────────────────────────────────────────────────────
+// ─── 通知商家登录 ─────────────────────────────────────────────────────
 
-export function useSendInvite() {
+export function useNotifyLogin() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (applicationId: string) =>
       request.post<{ status: string; phone: string; application_id: string }>(
-        `/join-applications/${applicationId}/invite`,
+        `/join-applications/${applicationId}/notify-login`,
         {},
       ),
     onSuccess: () => {

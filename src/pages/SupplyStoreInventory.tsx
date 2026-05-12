@@ -198,7 +198,7 @@ function StrategyTab() {
 
   const toggleStore = (id: string) => {
     const next = new Set(selectedStoreIds);
-    next.has(id) ? next.delete(id) : next.add(id);
+    if (next.has(id)) next.delete(id); else next.add(id);
     setSelectedStoreIds(next);
   };
 
@@ -347,7 +347,7 @@ function SmartReplenishTab() {
 
   const toggleSelect = (id: string) => {
     const s = new Set(selectedStores);
-    s.has(id) ? s.delete(id) : s.add(id);
+    if (s.has(id)) s.delete(id); else s.add(id);
     setSelectedStores(s);
   };
 

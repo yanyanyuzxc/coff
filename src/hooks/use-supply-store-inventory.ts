@@ -19,7 +19,7 @@ export function useThresholdOverview() {
   return useQuery({
     queryKey: ['supply', 'materials', 'threshold-overview'],
     queryFn: () => request.get<ThresholdOverviewItem[] | { items: ThresholdOverviewItem[] }>('/supply/materials/threshold-overview'),
-    select: (data) => Array.isArray(data) ? data : ((data as any)?.items ?? []),
+    select: (data) => Array.isArray(data) ? data : (data?.items ?? []),
   })
 }
 

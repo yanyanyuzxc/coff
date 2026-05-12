@@ -10,15 +10,15 @@ import { Loader2, Send, Eye, RefreshCw, Store } from "lucide-react";
 import {
   useJoinApplications,
   useJoinApplicationDetail,
-  useSendInvite,
+  useNotifyLogin,
   useApproveApplication,
   type AppStatus,
   type JoinApplication,
 } from "@/hooks/use-stores";
 
 const STATUS_MAP: Record<AppStatus, { label: string; color: string }> = {
-  pending_contact: { label: "待处理", color: "bg-amber-500/20 text-amber-400 border-amber-500/30" },
-  invited: { label: "已邀请", color: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
+  pending_contact: { label: "待开通登录", color: "bg-amber-500/20 text-amber-400 border-amber-500/30" },
+  invited: { label: "已开通登录 / 待商家补资料", color: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
   submitted: { label: "待审核", color: "bg-purple-500/20 text-purple-400 border-purple-500/30" },
   completed: { label: "已转正", color: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" },
 };
@@ -33,16 +33,21 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
   const { data, isLoading, isError } = useJoinApplications();
   const items = data?.items ?? [];
   const { data: reviewDetail, isLoading: detailLoading } = useJoinApplicationDetail(reviewAppId ?? undefined);
-  const sendInvite = useSendInvite();
+  const notifyLogin = useNotifyLogin();
   const approveApplication = useApproveApplication();
 
-  const handleSendInvite = (app: JoinApplication) => {
-    sendInvite.mutate(app.id, {
+  const handleNotifyLogin = (app: JoinApplication) => {
+    const isResend = app.status === "invited";
+    notifyLogin.mutate(app.id, {
       onSuccess: () => {
-        toast({ title: "邀请已发送", description: `已向 ${app.phone} 发送密码设置短信` });
+        toast(
+          isResend
+            ? { title: "已重新发送通知短信", description: `已向 ${app.phone} 重发登录通知` }
+            : { title: "已开放登录权限并通知商家", description: `已向 ${app.phone} 发送登录短信` },
+        );
       },
-      onError: () => {
-        toast({ title: "发送失败", description: "无法发送邀请", variant: "destructive" });
+      onError: (err: Error) => {
+        toast({ title: "操作失败", description: err.message || "无法通知商家登录", variant: "destructive" });
       },
     });
   };
@@ -64,25 +69,25 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
 
   const renderActions = (app: JoinApplication) => {
     const isLoading =
-      (sendInvite.isPending && sendInvite.variables === app.id) ||
+      (notifyLogin.isPending && notifyLogin.variables === app.id) ||
       (approveApplication.isPending && approveApplication.variables?.applicationId === app.id);
 
     switch (app.status) {
       case "pending_contact":
         return (
-          <Button size="sm" variant="outline" onClick={() => handleSendInvite(app)} disabled={isLoading}
+          <Button size="sm" variant="outline" onClick={() => handleNotifyLogin(app)} disabled={isLoading}
             className="border-amber-500/50 text-amber-400 hover:bg-amber-500/10">
             {isLoading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Send className="w-3 h-3 mr-1" />}
-            发送邀请
+            通知商家登录
           </Button>
         );
       case "invited":
         return (
           <div className="flex gap-2 justify-end">
-            <Button size="sm" variant="outline" onClick={() => handleSendInvite(app)} disabled={isLoading}
+            <Button size="sm" variant="outline" onClick={() => handleNotifyLogin(app)} disabled={isLoading}
               className="border-muted text-muted-foreground hover:bg-muted/20">
               <RefreshCw className="w-3 h-3 mr-1" />
-              重发邀请
+              重发通知
             </Button>
             <Button size="sm" variant="outline" onClick={() => setReviewAppId(app.id)}
               className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10">

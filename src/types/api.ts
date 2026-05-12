@@ -161,7 +161,7 @@ export interface StoreResponse {
   updatedAt?: string
 }
 
-export interface StoreListResponse extends PagedResponse<StoreResponse> {}
+export type StoreListResponse = PagedResponse<StoreResponse>
 
 export interface CreateStoreRequest {
   name: string
@@ -328,7 +328,7 @@ export interface OrderResponse {
   updated_at?: string
 }
 
-export interface OrderListResponse extends PagedResponse<OrderResponse> {}
+export type OrderListResponse = PagedResponse<OrderResponse>
 
 export interface OrderSummaryResponse {
   order_count?: number
@@ -608,7 +608,7 @@ export interface UserItem {
   kakaBeans?: number
 }
 
-export interface UserListResponse extends PagedResponse<UserItem> {}
+export type UserListResponse = PagedResponse<UserItem>
 
 export interface UserOverviewResponse {
   totalUsers?: number
