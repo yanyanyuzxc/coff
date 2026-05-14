@@ -84,6 +84,7 @@ export interface SegmentCoupon {
   name: string;
   description: string;
   targetSegment: string;
+  category: 'product' | 'delivery';
 }
 
 export function useSegmentCoupons(segmentId: string | null) {

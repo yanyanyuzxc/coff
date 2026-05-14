@@ -13,6 +13,13 @@ const segmentLabels: Record<string, string> = {
   new: "新用户", active: "活跃老客", sleeping: "沉睡用户", lost: "流失用户", all: "全部",
 };
 
+const triggerLabels: Record<string, string> = {
+  immediate: "立即发放",
+  scheduled: "定时发放",
+  on_user_registered: "注册触发",
+  on_low_rating_received: "差评触发",
+};
+
 const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   draft: { label: "草稿", variant: "secondary" },
   active: { label: "进行中", variant: "default" },
@@ -90,6 +97,7 @@ export function CampaignList() {
           <TableHeader>
             <TableRow className="border-border hover:bg-transparent">
               <TableHead>活动名称</TableHead>
+              <TableHead>触发类型</TableHead>
               <TableHead>目标人群</TableHead>
               <TableHead>关联券种</TableHead>
               <TableHead>发放/目标</TableHead>
@@ -106,6 +114,11 @@ export function CampaignList() {
               return (
                 <TableRow key={c.id} className="border-border">
                   <TableCell className="font-medium">{c.name}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="text-[10px] font-normal">
+                      {triggerLabels[c.triggerType] ?? c.triggerType ?? "立即发放"}
+                    </Badge>
+                  </TableCell>
                   <TableCell>{segmentLabels[c.targetSegment] ?? c.targetSegment}</TableCell>
                   <TableCell>{c.couponName ?? "-"}</TableCell>
                   <TableCell className="numeric">{c.sentCount}/{c.targetCount}</TableCell>
@@ -132,7 +145,7 @@ export function CampaignList() {
             })}
             {campaigns.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="text-center text-muted-foreground py-8">暂无营销活动</TableCell>
+                <TableCell colSpan={9} className="text-center text-muted-foreground py-8">暂无营销活动</TableCell>
               </TableRow>
             )}
           </TableBody>

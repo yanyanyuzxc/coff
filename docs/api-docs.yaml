@@ -4,7 +4,7 @@ info:
   description: 总台（Command Center）接口文档（端口 8083）
   version: 1.0.0
 servers:
-- url: http://localhost:8083
+- url: http://192.168.31.83:8083
   description: Generated server url
 security:
 - bearerAuth: []
@@ -1717,11 +1717,11 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponsePackagingRuleResponse"
-  /join-applications/{applicationId}/invite:
+  /join-applications/{applicationId}/notify-login:
     post:
       tags:
       - join-application-controller
-      operationId: invite
+      operationId: notifyLogin
       parameters:
       - name: applicationId
         in: path
@@ -1746,7 +1746,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseInviteApplicationResponse"
+                $ref: "#/components/schemas/ApiResponseNotifyLoginResponse"
   /join-applications/{applicationId}/approve:
     post:
       tags:
@@ -4405,6 +4405,8 @@ components:
           type: string
         grinderModel:
           type: string
+        coffeeBeanInfo:
+          type: string
         storeDescription:
           type: string
         storeMessage:
@@ -4441,6 +4443,8 @@ components:
         coffeeMachineModel:
           type: string
         grinderModel:
+          type: string
+        coffeeBeanInfo:
           type: string
         storeDescription:
           type: string
@@ -4482,6 +4486,11 @@ components:
           exclusiveMinimum: false
           type: number
           format: double
+        storeOrderCapacity:
+          maximum: 10000
+          minimum: 10
+          type: integer
+          format: int32
     ApiResponseSystemSettingsResponse:
       type: object
       properties:
@@ -4504,6 +4513,9 @@ components:
         dosWarningThreshold:
           type: number
           format: double
+        storeOrderCapacity:
+          type: integer
+          format: int32
         updatedAt:
           type: string
           format: date-time
@@ -4548,6 +4560,8 @@ components:
         name:
           type: string
         type:
+          type: string
+        category:
           type: string
         value:
           type: number
@@ -4603,6 +4617,8 @@ components:
           type: string
         type:
           type: string
+        category:
+          type: string
         value:
           type: number
         minOrder:
@@ -4645,10 +4661,10 @@ components:
           format: date-time
     SendCouponRequest:
       required:
-      - couponId
+      - couponTemplateId
       type: object
       properties:
-        couponId:
+        couponTemplateId:
           type: string
     ApiResponseSendCouponResponse:
       type: object
@@ -5344,6 +5360,8 @@ components:
           type: string
         grinderModel:
           type: string
+        coffeeBeanInfo:
+          type: string
         storeDescription:
           type: string
         storeMessage:
@@ -5394,7 +5412,7 @@ components:
         capacity:
           type: integer
           format: int32
-    ApiResponseInviteApplicationResponse:
+    ApiResponseNotifyLoginResponse:
       type: object
       properties:
         code:
@@ -5403,8 +5421,8 @@ components:
         message:
           type: string
         data:
-          $ref: "#/components/schemas/InviteApplicationResponse"
-    InviteApplicationResponse:
+          $ref: "#/components/schemas/NotifyLoginResponse"
+    NotifyLoginResponse:
       type: object
       properties:
         status:
@@ -5485,6 +5503,7 @@ components:
           format: date-time
     CouponCreateRequest:
       required:
+      - category
       - name
       - type
       - value
@@ -5493,6 +5512,8 @@ components:
         name:
           type: string
         type:
+          type: string
+        category:
           type: string
         value:
           type: number
@@ -5537,6 +5558,8 @@ components:
         name:
           type: string
         couponId:
+          type: string
+        triggerType:
           type: string
         targetSegment:
           type: string
@@ -5589,6 +5612,8 @@ components:
         couponId:
           type: string
         couponName:
+          type: string
+        triggerType:
           type: string
         targetSegment:
           type: string
@@ -5926,10 +5951,14 @@ components:
           type: string
         name:
           type: string
-        description:
+        type:
           type: string
-        targetSegment:
+        category:
           type: string
+        value:
+          type: number
+        minOrder:
+          type: number
     ApiResponseListRepurchaseTrendPointResponse:
       type: object
       properties:
@@ -6067,6 +6096,8 @@ components:
         couponId:
           type: string
         couponName:
+          type: string
+        category:
           type: string
         storeId:
           type: string
@@ -7166,9 +7197,15 @@ components:
           type: string
         user_id:
           type: string
+        owner_name:
+          type: string
+        owner_name_en:
+          type: string
         store_id:
           type: string
         store_name:
+          type: string
+        store_name_en:
           type: string
         store_address:
           type: string
@@ -7182,8 +7219,34 @@ components:
           type: string
         business_intro:
           type: string
+        greeting_message:
+          type: string
+        store_features:
+          type: string
+        coffee_machine_model:
+          type: string
+        grinder_model:
+          type: string
+        daily_peak_cups:
+          type: integer
+          format: int32
+        business_hours:
+          type: string
+        business_license_url:
+          type: string
+        food_permit_url:
+          type: string
+        health_cert_url:
+          type: string
+        store_photo_urls:
+          type: array
+          items:
+            type: string
         review_notes:
           type: string
+        reviewed_at:
+          type: string
+          format: date-time
         created_at:
           type: string
           format: date-time

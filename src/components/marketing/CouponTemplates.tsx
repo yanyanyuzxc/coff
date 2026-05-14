@@ -2,25 +2,33 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Pencil, Power, Ticket, CheckCircle2, Send, BarChart2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { CouponDrawer } from "./CouponDrawer";
 import { useCoupons, useUpdateCouponStatus, useCouponAnalytics, useMarketingOverview, type CouponItem } from "@/hooks/use-marketing";
 
 const typeLabels: Record<string, string> = { fixed: "满减", discount: "折扣", freebie: "赠品" };
+const categoryLabels: Record<string, string> = { product: "商品券", delivery: "配送券" };
+
+type CategoryFilter = "all" | "product" | "delivery";
 
 export function CouponTemplates() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState<CouponItem | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
 
   const { data: couponsData } = useCoupons();
-  const coupons = couponsData?.items ?? [];
+  const allCoupons = couponsData?.items ?? [];
+  const coupons = categoryFilter === "all"
+    ? allCoupons
+    : allCoupons.filter((c) => c.category === categoryFilter);
 
   const { data: overview } = useMarketingOverview();
   const { data: analyticsData } = useCouponAnalytics();
   const analyticsItems = analyticsData?.items ?? [];
 
-  const activeCount = coupons.filter((c) => c.status === "active").length;
+  const activeCount = allCoupons.filter((c) => c.status === "active").length;
   const totalIssued = analyticsItems.reduce((s, a) => s + (a.totalIssued ?? 0), 0);
   const totalUsed = analyticsItems.reduce((s, a) => s + (a.usedCount ?? 0), 0);
   const overallRedemptionRate = totalIssued > 0 ? (totalUsed / totalIssued) * 100 : 0;
@@ -55,7 +63,7 @@ export function CouponTemplates() {
             <span>券种总数</span>
           </div>
           <div className="numeric text-xl font-semibold text-foreground">
-            {overview?.totalCoupons ?? coupons.length}
+            {overview?.totalCoupons ?? allCoupons.length}
             <span className="text-xs text-muted-foreground ml-1">种</span>
           </div>
         </div>
@@ -90,7 +98,17 @@ export function CouponTemplates() {
         </div>
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex justify-between items-center">
+        <Select value={categoryFilter} onValueChange={(v) => setCategoryFilter(v as CategoryFilter)}>
+          <SelectTrigger className="h-8 w-[140px] text-xs bg-background">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部分类</SelectItem>
+            <SelectItem value="product">商品券</SelectItem>
+            <SelectItem value="delivery">配送券</SelectItem>
+          </SelectContent>
+        </Select>
         <Button size="sm" onClick={openCreate}>
           <Plus className="w-4 h-4 mr-1" />
           新建券模板
@@ -104,6 +122,7 @@ export function CouponTemplates() {
           <TableHeader>
             <TableRow className="border-border hover:bg-transparent">
               <TableHead>券名称</TableHead>
+              <TableHead>分类</TableHead>
               <TableHead>类型</TableHead>
               <TableHead>面额</TableHead>
               <TableHead>门槛</TableHead>
@@ -117,6 +136,14 @@ export function CouponTemplates() {
             {coupons.map((c) => (
               <TableRow key={c.id} className="border-border">
                 <TableCell className="font-medium">{c.name}</TableCell>
+                <TableCell>
+                  <Badge
+                    variant="outline"
+                    className={`text-[10px] font-normal ${c.category === "delivery" ? "border-cyan-500/40 text-cyan-300" : "border-primary/40 text-primary"}`}
+                  >
+                    {categoryLabels[c.category] ?? c.category ?? "-"}
+                  </Badge>
+                </TableCell>
                 <TableCell>{typeLabels[c.type] ?? c.type}</TableCell>
                 <TableCell className="numeric">
                   {c.type === "discount" ? `${(c.value * 10)}折` : `¥${c.value}`}
@@ -149,7 +176,7 @@ export function CouponTemplates() {
             ))}
             {coupons.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="text-center text-muted-foreground py-8">暂无券模板</TableCell>
+                <TableCell colSpan={9} className="text-center text-muted-foreground py-8">暂无券模板</TableCell>
               </TableRow>
             )}
           </TableBody>

@@ -7,7 +7,9 @@ import { Loader2, Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useSendCoupon, type UserSegment, SEGMENT_COLORS } from "@/hooks/use-users";
-import { useCoupons } from "@/hooks/use-marketing";
+import { useCoupons, type CouponItem } from "@/hooks/use-marketing";
+
+const categoryLabels: Record<string, string> = { product: "商品券", delivery: "配送券" };
 
 interface CouponDialogProps {
   open: boolean;
@@ -20,6 +22,10 @@ export function CouponDialog({ open, onOpenChange, segment }: CouponDialogProps)
 
   const { data: couponData, isLoading: loadingCoupons } = useCoupons(1, 100);
   const couponOptions = (couponData?.items ?? []).filter((c) => c.status === "active");
+  const groupedOptions: { key: "product" | "delivery"; label: string; items: CouponItem[] }[] = [
+    { key: "product", label: "商品券", items: couponOptions.filter((c) => c.category === "product") },
+    { key: "delivery", label: "配送券", items: couponOptions.filter((c) => c.category === "delivery") },
+  ].filter((g) => g.items.length > 0);
   const sendCoupon = useSendCoupon();
 
   const handleSubmit = () => {
@@ -85,43 +91,74 @@ export function CouponDialog({ open, onOpenChange, segment }: CouponDialogProps)
                 <span className="text-xs text-[#6B7280]">暂无可用券模板</span>
               </div>
             ) : (
-              <RadioGroup value={selectedCoupon} onValueChange={setSelectedCoupon} className="space-y-2">
-                {couponOptions.map((coupon) => {
-                  const isSelected = selectedCoupon === coupon.id;
-                  return (
-                    <div key={coupon.id}>
-                      <RadioGroupItem value={coupon.id} id={coupon.id} className="peer sr-only" />
-                      <Label
-                        htmlFor={coupon.id}
-                        className={cn(
-                          "flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all",
-                          "bg-[#121212] border hover:border-[#444444]",
-                          isSelected ? "border-[#7F00FF] bg-[#7F00FF]/5" : "border-[#2A2A2E]"
-                        )}
-                      >
-                        <div className="flex-1 min-w-0">
-                          <div className={cn("text-sm font-medium transition-colors", isSelected ? "text-white" : "text-[#9CA3AF]")}>
-                            {coupon.name}
-                          </div>
-                          <div className="text-[11px] text-[#6B7280] truncate">
-                            面值 ¥{coupon.value}{coupon.minOrder > 0 ? ` · 满${coupon.minOrder}可用` : " · 无门槛"}
-                          </div>
-                        </div>
-                        <div
-                          className={cn(
-                            "w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0",
-                            isSelected ? "border-[#7F00FF] bg-[#7F00FF]" : "border-[#444444]"
-                          )}
-                        >
-                          {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
-                        </div>
-                      </Label>
+              <RadioGroup value={selectedCoupon} onValueChange={setSelectedCoupon} className="space-y-3">
+                {groupedOptions.map((group) => (
+                  <div key={group.key} className="space-y-2">
+                    <div className="flex items-center gap-2 px-1">
+                      <span className="text-[10px] uppercase tracking-wider text-[#6B7280]">{group.label}</span>
+                      <span className="text-[10px] text-[#4B5563]">· {group.items.length}</span>
                     </div>
-                  );
-                })}
+                    {group.items.map((coupon) => {
+                      const isSelected = selectedCoupon === coupon.id;
+                      const isDelivery = coupon.category === "delivery";
+                      const thresholdText =
+                        coupon.minOrder > 0
+                          ? isDelivery
+                            ? ` · 配送费满${coupon.minOrder}可用`
+                            : ` · 满${coupon.minOrder}可用`
+                          : " · 无门槛";
+                      return (
+                        <div key={coupon.id}>
+                          <RadioGroupItem value={coupon.id} id={coupon.id} className="peer sr-only" />
+                          <Label
+                            htmlFor={coupon.id}
+                            className={cn(
+                              "flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all",
+                              "bg-[#121212] border hover:border-[#444444]",
+                              isSelected ? "border-[#7F00FF] bg-[#7F00FF]/5" : "border-[#2A2A2E]"
+                            )}
+                          >
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={cn(
+                                    "text-[10px] px-1.5 py-0.5 rounded border font-normal shrink-0",
+                                    isDelivery
+                                      ? "border-cyan-500/40 text-cyan-300 bg-cyan-500/5"
+                                      : "border-[#7F00FF]/40 text-[#a685ff] bg-[#7F00FF]/5"
+                                  )}
+                                >
+                                  {categoryLabels[coupon.category] ?? coupon.category}
+                                </span>
+                                <span className={cn("text-sm font-medium transition-colors truncate", isSelected ? "text-white" : "text-[#9CA3AF]")}>
+                                  {coupon.name}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-[#6B7280] truncate mt-0.5">
+                                面值 ¥{coupon.value}{thresholdText}
+                              </div>
+                            </div>
+                            <div
+                              className={cn(
+                                "w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0",
+                                isSelected ? "border-[#7F00FF] bg-[#7F00FF]" : "border-[#444444]"
+                              )}
+                            >
+                              {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                            </div>
+                          </Label>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
               </RadioGroup>
             )}
           </div>
+
+          <p className="text-[11px] text-[#6B7280] leading-relaxed px-1">
+            发出的券会自动按类型生效：一单最多用商品券 1 张 + 配送券 1 张。
+          </p>
         </div>
 
         {/* Footer */}

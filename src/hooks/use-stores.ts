@@ -12,6 +12,7 @@ export interface StoreData {
   headBarista: string
   coffeeMachineModel: string
   grinderModel: string
+  coffeeBeanInfo: string
   storeDescription: string
   storeMessage: string
   longitude: number
@@ -49,6 +50,7 @@ export interface CreateStorePayload {
   headBarista?: string
   coffeeMachineModel?: string
   grinderModel?: string
+  coffeeBeanInfo?: string
   storeDescription?: string
   storeMessage?: string
   longitude?: number
@@ -62,6 +64,7 @@ export interface UpdateStorePayload {
   headBarista?: string
   coffeeMachineModel?: string
   grinderModel?: string
+  coffeeBeanInfo?: string
   storeDescription?: string
   storeMessage?: string
   longitude?: number

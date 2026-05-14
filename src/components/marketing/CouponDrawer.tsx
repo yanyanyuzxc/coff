@@ -2,9 +2,9 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -26,9 +26,11 @@ interface CouponDrawerProps {
 }
 
 type ValidityMode = "days" | "range";
+type CouponCategory = "product" | "delivery";
 
 export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps) {
   const [name, setName] = useState("");
+  const [category, setCategory] = useState<CouponCategory>("product");
   const [type, setType] = useState("fixed");
   const [value, setValue] = useState("");
   const [minOrder, setMinOrder] = useState("");
@@ -38,7 +40,6 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
   const [dateEnd, setDateEnd] = useState("");
   const [totalQuota, setTotalQuota] = useState("");
   const [perUserLimit, setPerUserLimit] = useState("1");
-  const [allowStacking, setAllowStacking] = useState(false);
   const [storeScope, setStoreScope] = useState<"all" | "specific">("all");
   const [selectedStoreIds, setSelectedStoreIds] = useState<string[]>([]);
   const [skuScope, setSkuScope] = useState<"all" | "include" | "exclude">("all");
@@ -58,6 +59,7 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
     if (open) {
       if (editing) {
         setName(editing.name);
+        setCategory((editing.category as CouponCategory) ?? "product");
         setType(editing.type);
         setValue(String(editing.value));
         setMinOrder(String(editing.minOrder ?? ""));
@@ -67,15 +69,14 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
         setDateStart(editing.validityDateStart?.slice(0, 10) ?? "");
         setDateEnd(editing.validityDateEnd?.slice(0, 10) ?? "");
         setPerUserLimit(String(editing.perUserLimit ?? 1));
-        setAllowStacking(editing.allowStacking ?? false);
         setStoreScope((editing.storeScope as "all" | "specific") ?? "all");
         setSelectedStoreIds(editing.storeIds ?? []);
         setSkuScope((editing.skuScope as "all" | "include" | "exclude") ?? "all");
         setSelectedSkuIds(editing.skuIds ?? []);
       } else {
-        setName(""); setType("fixed"); setValue(""); setMinOrder("");
+        setName(""); setCategory("product"); setType("fixed"); setValue(""); setMinOrder("");
         setValidDays("7"); setDateStart(""); setDateEnd("");
-        setTotalQuota(""); setPerUserLimit("1"); setAllowStacking(false);
+        setTotalQuota(""); setPerUserLimit("1");
         setStoreScope("all"); setSelectedStoreIds([]);
         setSkuScope("all"); setSelectedSkuIds([]);
         setValidityMode("days");
@@ -86,6 +87,7 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
   const buildPayload = (): CreateCouponPayload => ({
     name,
     type,
+    category,
     value: Number(value),
     minOrder: minOrder ? Number(minOrder) : 0,
     validityMode,
@@ -94,7 +96,7 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
     validityDateEnd: validityMode === "range" && dateEnd ? new Date(dateEnd).toISOString() : null,
     totalQuota: totalQuota ? Number(totalQuota) : null,
     perUserLimit: Number(perUserLimit),
-    allowStacking,
+    allowStacking: null,
     storeScope,
     storeIds: storeScope === "specific" ? selectedStoreIds : [],
     skuScope,
@@ -141,6 +143,33 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
             {/* ── 基础信息 ── */}
             <section className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">基础信息</h3>
+              <div>
+                <Label className="text-xs">
+                  分类 <span className="text-destructive">*</span>
+                </Label>
+                <RadioGroup
+                  value={category}
+                  onValueChange={(v) => setCategory(v as CouponCategory)}
+                  className="mt-1.5 grid grid-cols-2 gap-2"
+                >
+                  {([
+                    { value: "product", label: "商品券", desc: "用于抵扣商品金额" },
+                    { value: "delivery", label: "配送券", desc: "用于抵扣配送费" },
+                  ] as const).map((opt) => (
+                    <label
+                      key={opt.value}
+                      className={`flex items-start gap-2 rounded-md border px-3 py-2 cursor-pointer transition-all
+                        ${category === opt.value ? "border-primary bg-primary/10" : "border-border bg-background hover:border-primary/40"}`}
+                    >
+                      <RadioGroupItem value={opt.value} className="mt-0.5 shrink-0" />
+                      <div>
+                        <span className="text-sm font-medium">{opt.label}</span>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">{opt.desc}</p>
+                      </div>
+                    </label>
+                  ))}
+                </RadioGroup>
+              </div>
               <div>
                 <Label className="text-xs">券名称</Label>
                 <Input className="mt-1 h-9 text-sm bg-background" value={name} onChange={(e) => setName(e.target.value)} placeholder="如：新人满30减10" />
@@ -217,12 +246,22 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
             <section className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">使用规则</h3>
               <div>
-                <Label className="text-xs">最低消费额 (¥)</Label>
-                <Input className="mt-1 h-9 text-sm bg-background" type="number" value={minOrder} onChange={(e) => setMinOrder(e.target.value)} placeholder="0 表示无门槛" />
+                <Label className="text-xs">
+                  {category === "delivery" ? "订单配送费门槛 (¥)" : "最低消费额 (¥)"}
+                </Label>
+                <Input
+                  className="mt-1 h-9 text-sm bg-background"
+                  type="number"
+                  value={minOrder}
+                  onChange={(e) => setMinOrder(e.target.value)}
+                  placeholder={category === "delivery" ? "如：配送费满 5 元才能用" : "0 表示无门槛"}
+                />
               </div>
-              <div className="flex items-center justify-between">
-                <Label className="text-xs">允许与活动叠加</Label>
-                <Switch checked={allowStacking} onCheckedChange={setAllowStacking} />
+              <div className="rounded-md border border-border bg-background/60 px-3 py-2">
+                <div className="text-xs text-muted-foreground leading-relaxed">
+                  <span className="text-foreground/80 font-medium">叠加规则</span>：
+                  叠加规则改为按券类型自动管理 —— 一单最多可用「商品券 1 张 + 配送券 1 张」。
+                </div>
               </div>
 
               <Separator className="bg-border/50" />

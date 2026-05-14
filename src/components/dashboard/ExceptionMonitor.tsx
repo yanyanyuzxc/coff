@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Volume2, VolumeX, Clock, Package, CheckCircle, Server, Star } from "lucide-react";
+import { AlertTriangle, Volume2, VolumeX, Clock, Package, CheckCircle, Server, Star, ThumbsDown, WifiOff, Wrench } from "lucide-react";
 import { cn, formatTimeHMS } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useDashboardAlerts } from "@/hooks/use-dashboard";
@@ -31,18 +31,24 @@ function getSeverityMeta(severity: AlertItem["severity"]) {
 
 function AlertIcon({ type, className }: { type: AlertItem["type"]; className?: string }) {
   switch (type) {
-    case "order":   return <Clock   className={className} />;
-    case "supply":  return <Package className={className} />;
-    case "system":  return <Server  className={className} />;
-    case "reputation": return <Star className={className} />;
+    case "order":            return <Clock     className={className} />;
+    case "supply":           return <Package   className={className} />;
+    case "system":           return <Server    className={className} />;
+    case "reputation":       return <Star      className={className} />;
+    case "rating":           return <ThumbsDown className={className} />;
+    case "merchant_offline": return <WifiOff   className={className} />;
+    case "equipment":        return <Wrench    className={className} />;
   }
 }
 
 const TYPE_LABELS: Record<AlertItem["type"], string> = {
-  order:      "订单超时",
-  supply:     "库存不足",
-  system:     "系统监控",
-  reputation: "口碑预警",
+  order:            "订单超时",
+  supply:           "库存不足",
+  system:           "系统监控",
+  reputation:       "口碑预警",
+  rating:           "差评",
+  merchant_offline: "商户离线",
+  equipment:        "设备故障",
 };
 
 export function ExceptionMonitor() {
@@ -176,16 +182,18 @@ export function ExceptionMonitor() {
       {/* 底部统计 */}
       <div className="flex-shrink-0 pt-2 border-t border-border mt-2">
         <div className="flex justify-between text-[10px] text-muted-foreground">
-          <div className="flex items-center gap-3">
-            {(["order", "supply", "system", "reputation"] as AlertItem["type"][]).map((type) => {
-              const count = alerts.filter(a => a.type === type).length;
-              return (
-                <span key={type} className="flex items-center gap-1">
-                  <AlertIcon type={type} className="w-3 h-3" />
-                  {TYPE_LABELS[type]}: {count}
-                </span>
-              );
-            })}
+          <div className="flex items-center gap-3 flex-wrap">
+            {(["order", "supply", "rating", "merchant_offline", "system", "equipment", "reputation"] as AlertItem["type"][])
+              .map((type) => {
+                const count = alerts.filter(a => a.type === type).length;
+                if (count === 0) return null;
+                return (
+                  <span key={type} className="flex items-center gap-1">
+                    <AlertIcon type={type} className="w-3 h-3" />
+                    {TYPE_LABELS[type]}: {count}
+                  </span>
+                );
+              })}
           </div>
           <span className={cn(
             "px-1.5 py-0.5 rounded",

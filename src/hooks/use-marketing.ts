@@ -7,6 +7,7 @@ export interface CouponItem {
   id: string
   name: string
   type: string
+  category: 'product' | 'delivery'
   value: number
   minOrder: number
   validityMode: string
@@ -15,7 +16,7 @@ export interface CouponItem {
   validityDateEnd: string | null
   totalQuota: number | null
   perUserLimit: number
-  allowStacking: boolean
+  allowStacking: boolean | null
   storeScope: string
   storeIds: string[]
   skuScope: string
@@ -29,6 +30,7 @@ export interface CampaignItem {
   name: string
   couponId: string
   couponName: string
+  triggerType: string
   targetSegment: string
   targetCount: number
   startAt: string | null
@@ -84,6 +86,7 @@ export interface CampaignAnalyticsItem {
 export interface CreateCouponPayload {
   name: string
   type: string
+  category: 'product' | 'delivery'
   value: number
   minOrder: number
   validityMode: string
@@ -92,7 +95,7 @@ export interface CreateCouponPayload {
   validityDateEnd: string | null
   totalQuota: number | null
   perUserLimit: number
-  allowStacking: boolean
+  allowStacking: boolean | null
   storeScope: string
   storeIds: string[]
   skuScope: string
@@ -102,6 +105,7 @@ export interface CreateCouponPayload {
 export interface CreateCampaignPayload {
   name: string
   couponId: string | null
+  triggerType: string
   targetSegment: string
   targetCount: number
   startAt: string | null

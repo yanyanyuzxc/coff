@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -16,12 +16,21 @@ const segmentLabels: Record<string, string> = {
   new: "新用户", active: "活跃老客", sleeping: "沉睡用户", lost: "流失用户", all: "全部用户",
 };
 
-type TriggerType = "immediate" | "scheduled" | "behavior";
+type TriggerType =
+  | "immediate"
+  | "scheduled"
+  | "on_user_registered"
+  | "on_low_rating_received";
+
 const triggerOptions: { value: TriggerType; label: string; desc: string }[] = [
-  { value: "immediate", label: "立即手动发放", desc: "创建后立即触发，手动执行" },
-  { value: "scheduled", label: "定时自动发放", desc: "按设定的开始时间自动触发" },
-  { value: "behavior", label: "特定行为触发", desc: "如用户注册、差评补偿等事件" },
+  { value: "immediate",              label: "立即发放",       desc: "启动后立即按人群圈选一次性发券" },
+  { value: "scheduled",              label: "定时发放",       desc: "到达「开始时间」后自动启动并按人群发一次" },
+  { value: "on_user_registered",     label: "用户注册触发",   desc: "active 期间，每个新注册用户触达时发一张" },
+  { value: "on_low_rating_received", label: "1-2 星差评触发", desc: "active 期间，每个被打 ≤2 星的用户触达时发一张" },
 ];
+
+const isEventTrigger = (t: TriggerType) =>
+  t === "on_user_registered" || t === "on_low_rating_received";
 
 interface CampaignFormProps {
   open: boolean;
@@ -29,6 +38,7 @@ interface CampaignFormProps {
   editing?: {
     name?: string;
     couponId?: string;
+    triggerType?: string;
     targetSegment?: string;
     targetCount?: number;
     startAt?: string;
@@ -58,13 +68,15 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
         startAt: editing?.startAt?.slice(0, 16) ?? "",
         endAt: editing?.endAt?.slice(0, 16) ?? "",
       });
-      setTriggerType("immediate");
+      setTriggerType((editing?.triggerType as TriggerType) ?? "immediate");
       setAudience(defaultAudienceConfig);
     }
   }, [open, editing]);
 
   const { data: couponsData } = useCoupons();
   const activeCoupons = (couponsData?.items ?? []).filter((c) => c.status === "active");
+  const productCoupons = activeCoupons.filter((c) => c.category === "product");
+  const deliveryCoupons = activeCoupons.filter((c) => c.category === "delivery");
 
   const mutation = useCreateCampaign();
 
@@ -72,6 +84,7 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
     const payload: CreateCampaignPayload = {
       name: form.name,
       couponId: form.couponId || null,
+      triggerType,
       targetSegment: form.targetSegment,
       targetCount: Number(form.targetCount),
       startAt: form.startAt ? new Date(form.startAt).toISOString() : null,
@@ -109,11 +122,27 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
                 <Select value={form.couponId} onValueChange={(v) => setForm({ ...form, couponId: v })}>
                   <SelectTrigger className="mt-1 h-9 text-sm bg-background"><SelectValue placeholder="选择券种" /></SelectTrigger>
                   <SelectContent>
-                    {activeCoupons.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                    ))}
+                    {productCoupons.length > 0 && (
+                      <SelectGroup>
+                        <SelectLabel className="text-[10px] text-muted-foreground">商品券</SelectLabel>
+                        {productCoupons.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        ))}
+                      </SelectGroup>
+                    )}
+                    {deliveryCoupons.length > 0 && (
+                      <SelectGroup>
+                        <SelectLabel className="text-[10px] text-muted-foreground">配送券</SelectLabel>
+                        {deliveryCoupons.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        ))}
+                      </SelectGroup>
+                    )}
                   </SelectContent>
                 </Select>
+                <p className="text-[11px] text-muted-foreground mt-1.5 leading-relaxed">
+                  发出的券会自动按类型生效：一单最多用商品券 1 张 + 配送券 1 张。
+                </p>
               </div>
               <div>
                 <Label className="text-xs">快捷人群分层</Label>
@@ -162,6 +191,11 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
                   </label>
                 ))}
               </RadioGroup>
+              {isEventTrigger(triggerType) && (
+                <p className="text-[11px] leading-relaxed text-amber-400/90 bg-amber-500/5 border border-amber-500/20 rounded px-2.5 py-2">
+                  事件触发型活动启动后等待事件，不进行批量发券；下方人群圈选仅作为运营标注保留。
+                </p>
+              )}
             </section>
 
             <Separator className="bg-border/50" />

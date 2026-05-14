@@ -493,6 +493,18 @@ export function StoreDetailDrawer({
             </div>
 
             <div className="space-y-2">
+              <Label>当前在用咖啡豆</Label>
+              <Textarea
+                value={formData.coffeeBeanInfo || ""}
+                onChange={(e) => setFormData({ ...formData, coffeeBeanInfo: e.target.value })}
+                rows={2}
+                maxLength={120}
+                placeholder="云南保山·中度烘焙·焦糖+柑橘"
+              />
+              <p className="text-xs text-muted-foreground">产地 / 烘焙度 / 风味，建议 50~100 字内，用户端订单详情会展示</p>
+            </div>
+
+            <div className="space-y-2">
               <Label>门店简介</Label>
               <Textarea
                 value={formData.storeDescription || ""}
