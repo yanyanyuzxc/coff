@@ -208,6 +208,26 @@ export function useCreateCampaign() {
   })
 }
 
+export function useCampaign(id: string | null | undefined) {
+  return useQuery<CampaignItem>({
+    queryKey: ['campaigns', id],
+    queryFn: () => request.get(`/campaigns/${id}`),
+    enabled: !!id,
+  })
+}
+
+export function useUpdateCampaign() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: CreateCampaignPayload }) =>
+      request.put(`/campaigns/${id}`, payload),
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] })
+      queryClient.invalidateQueries({ queryKey: ['campaigns', vars.id] })
+    },
+  })
+}
+
 export function useUpdateCampaignStatus() {
   const queryClient = useQueryClient()
   return useMutation({

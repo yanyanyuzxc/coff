@@ -542,6 +542,100 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
+  /stores/{storeId}/printer:
+    get:
+      tags:
+      - printer-controller
+      operationId: getPrinter
+      parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePrinterResponse"
+    put:
+      tags:
+      - printer-controller
+      operationId: bindPrinter
+      parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrinterBindRequest"
+        required: true
+      responses:
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePrinterResponse"
+    delete:
+      tags:
+      - printer-controller
+      operationId: unbindPrinter
+      parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
   /settings:
     get:
       tags:
@@ -725,6 +819,71 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseCouponResponse"
+  /campaigns/{campaignId}:
+    get:
+      tags:
+      - campaign-controller
+      operationId: getCampaign
+      parameters:
+      - name: campaignId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCampaignResponse"
+    put:
+      tags:
+      - campaign-controller
+      operationId: updateCampaign
+      parameters:
+      - name: campaignId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignUpdateRequest"
+        required: true
+      responses:
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCampaignResponse"
   /users/segments/{segmentId}/send-coupon:
     post:
       tags:
@@ -1564,6 +1723,41 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseStoreResponse"
+  /stores/{storeId}/printer/test-print:
+    post:
+      tags:
+      - printer-controller
+      operationId: testPrint
+      parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrinterTestRequest"
+      responses:
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePrinterTestResponse"
   /stores/{storeId}/accounts:
     get:
       tags:
@@ -4462,6 +4656,43 @@ components:
         updatedAt:
           type: string
           format: date-time
+    PrinterBindRequest:
+      required:
+      - pkey
+      - sn
+      type: object
+      properties:
+        sn:
+          maxLength: 64
+          minLength: 0
+          type: string
+        pkey:
+          maxLength: 64
+          minLength: 0
+          type: string
+        name:
+          maxLength: 64
+          minLength: 0
+          type: string
+    ApiResponsePrinterResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PrinterResponse"
+    PrinterResponse:
+      type: object
+      properties:
+        bound:
+          type: boolean
+        sn:
+          type: string
+        remoteInfo:
+          type: string
     UpdateSystemSettingsRequest:
       required:
       - serviceRadiusMeters
@@ -4656,6 +4887,111 @@ components:
             type: string
         status:
           type: string
+        createdAt:
+          type: string
+          format: date-time
+    CampaignUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        couponId:
+          type: string
+        triggerType:
+          type: string
+        targetSegment:
+          type: string
+        targetCount:
+          type: integer
+          format: int64
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        audienceTags:
+          type: array
+          items:
+            type: string
+        recencyMin:
+          type: integer
+          format: int32
+        recencyMax:
+          type: integer
+          format: int32
+        frequencyMin:
+          type: integer
+          format: int32
+        frequencyMax:
+          type: integer
+          format: int32
+        monetaryMin:
+          type: number
+        monetaryMax:
+          type: number
+    ApiResponseCampaignResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/CampaignResponse"
+    CampaignResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        couponId:
+          type: string
+        couponName:
+          type: string
+        triggerType:
+          type: string
+        targetSegment:
+          type: string
+        targetCount:
+          type: integer
+          format: int64
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        sentCount:
+          type: integer
+          format: int32
+        usedCount:
+          type: integer
+          format: int32
+        audienceTags:
+          type: array
+          items:
+            type: string
+        recencyMin:
+          type: integer
+          format: int32
+        recencyMax:
+          type: integer
+          format: int32
+        frequencyMin:
+          type: integer
+          format: int32
+        frequencyMax:
+          type: integer
+          format: int32
+        monetaryMin:
+          type: number
+        monetaryMax:
+          type: number
         createdAt:
           type: string
           format: date-time
@@ -5370,6 +5706,28 @@ components:
           type: number
         latitude:
           type: number
+    PrinterTestRequest:
+      type: object
+      properties:
+        content:
+          maxLength: 4000
+          minLength: 0
+          type: string
+    ApiResponsePrinterTestResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PrinterTestResponse"
+    PrinterTestResponse:
+      type: object
+      properties:
+        response:
+          type: string
     CreateStoreAccountRequest:
       required:
       - phone
@@ -5592,71 +5950,6 @@ components:
           type: number
         monetaryMax:
           type: number
-    ApiResponseCampaignResponse:
-      type: object
-      properties:
-        code:
-          type: integer
-          format: int32
-        message:
-          type: string
-        data:
-          $ref: "#/components/schemas/CampaignResponse"
-    CampaignResponse:
-      type: object
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-        couponId:
-          type: string
-        couponName:
-          type: string
-        triggerType:
-          type: string
-        targetSegment:
-          type: string
-        targetCount:
-          type: integer
-          format: int64
-        startAt:
-          type: string
-          format: date-time
-        endAt:
-          type: string
-          format: date-time
-        status:
-          type: string
-        sentCount:
-          type: integer
-          format: int32
-        usedCount:
-          type: integer
-          format: int32
-        audienceTags:
-          type: array
-          items:
-            type: string
-        recencyMin:
-          type: integer
-          format: int32
-        recencyMax:
-          type: integer
-          format: int32
-        frequencyMin:
-          type: integer
-          format: int32
-        frequencyMax:
-          type: integer
-          format: int32
-        monetaryMin:
-          type: number
-        monetaryMax:
-          type: number
-        createdAt:
-          type: string
-          format: date-time
     AudienceEstimateRequest:
       type: object
       properties:

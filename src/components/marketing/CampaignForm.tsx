@@ -9,7 +9,13 @@ import { Separator } from "@/components/ui/separator";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { AudienceFilter, defaultAudienceConfig, type AudienceConfig } from "./AudienceFilter";
 import { toast } from "@/hooks/use-toast";
-import { useCoupons, useCreateCampaign, type CreateCampaignPayload } from "@/hooks/use-marketing";
+import {
+  useCoupons,
+  useCreateCampaign,
+  useUpdateCampaign,
+  type CampaignItem,
+  type CreateCampaignPayload,
+} from "@/hooks/use-marketing";
 import { parseAudienceConfig } from "./audience-config";
 
 const segmentLabels: Record<string, string> = {
@@ -35,16 +41,10 @@ const isEventTrigger = (t: TriggerType) =>
 interface CampaignFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  editing?: {
-    name?: string;
-    couponId?: string;
-    triggerType?: string;
-    targetSegment?: string;
-    targetCount?: number;
-    startAt?: string;
-    endAt?: string;
-  } | null;
+  editing?: CampaignItem | null;
 }
+
+const toStr = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
 
 export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps) {
   const [form, setForm] = useState({
@@ -69,7 +69,19 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
         endAt: editing?.endAt?.slice(0, 16) ?? "",
       });
       setTriggerType((editing?.triggerType as TriggerType) ?? "immediate");
-      setAudience(defaultAudienceConfig);
+      setAudience(
+        editing
+          ? {
+              tags: editing.audienceTags ?? [],
+              recencyMin: toStr(editing.recencyMin),
+              recencyMax: toStr(editing.recencyMax),
+              frequencyMin: toStr(editing.frequencyMin),
+              frequencyMax: toStr(editing.frequencyMax),
+              monetaryMin: toStr(editing.monetaryMin),
+              monetaryMax: toStr(editing.monetaryMax),
+            }
+          : defaultAudienceConfig,
+      );
     }
   }, [open, editing]);
 
@@ -78,7 +90,9 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
   const productCoupons = activeCoupons.filter((c) => c.category === "product");
   const deliveryCoupons = activeCoupons.filter((c) => c.category === "delivery");
 
-  const mutation = useCreateCampaign();
+  const createMutation = useCreateCampaign();
+  const updateMutation = useUpdateCampaign();
+  const isPending = createMutation.isPending || updateMutation.isPending;
 
   const handleSubmit = () => {
     const payload: CreateCampaignPayload = {
@@ -92,13 +106,18 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
       ...parseAudienceConfig(audience),
     };
 
-    mutation.mutate(payload, {
-      onSuccess: () => {
-        onOpenChange(false);
-        toast({ title: editing ? "活动已更新" : "活动已创建" });
-      },
-      onError: (e) => toast({ title: "操作失败", description: e.message, variant: "destructive" }),
-    });
+    const onSuccess = () => {
+      onOpenChange(false);
+      toast({ title: editing ? "活动已更新" : "活动已创建" });
+    };
+    const onError = (e: Error) =>
+      toast({ title: "操作失败", description: e.message, variant: "destructive" });
+
+    if (editing?.id) {
+      updateMutation.mutate({ id: editing.id, payload }, { onSuccess, onError });
+    } else {
+      createMutation.mutate(payload, { onSuccess, onError });
+    }
   };
 
   return (
@@ -204,8 +223,8 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
         </ScrollArea>
 
         <div className="p-4 border-t border-border">
-          <Button className="w-full" onClick={handleSubmit} disabled={!form.name || mutation.isPending}>
-            {mutation.isPending ? "提交中..." : editing ? "保存修改" : "创建活动"}
+          <Button className="w-full" onClick={handleSubmit} disabled={!form.name || isPending}>
+            {isPending ? "提交中..." : editing ? "保存修改" : "创建活动"}
           </Button>
         </div>
       </SheetContent>

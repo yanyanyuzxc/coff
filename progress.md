@@ -15,7 +15,7 @@
 | 模块 | 路由 | 当前数据来源 | 迁移状态 | 备注 |
 |---|---|---|---|---|
 | Dashboard | `/dashboard` | Supabase realtime + Mock | ✅ 已完成 | 对接 `/dashboard/kpi`、`/dashboard/orders/stream`、`/dashboard/stores/map`、`/dashboard/alerts`；轮询替代 Supabase realtime；**需求文档核对 ✅**：①ExceptionMonitor severity 三色（high红/medium橙/low蓝）②Alert type 扩展为 order/supply/system/reputation 四分类 ③StoreMapItem.todayOrderCount 已对接，hover浮窗今日出单正常显示 |
-| 门店管理 | `/merchants` | Supabase + Mock | ✅ 已完成 | 对接 `/stores/*`（列表/创建/更新/删除/状态/概览/日汇总/账号/日志）、`/join-applications/*`（列表/邀请/审批）；`StoreData` 字段已从 snake_case 迁移到 camelCase |
+| 门店管理 | `/merchants` | Supabase + Mock | ✅ 已完成 | 对接 `/stores/*`（列表/创建/更新/删除/状态/概览/日汇总/账号/日志/打印机）、`/join-applications/*`（列表/邀请/审批）；`StoreData` 字段已从 snake_case 迁移到 camelCase；门店详情新增「打印机」Tab，支持云打印机绑定/换绑/解绑/测试打印，对接商鹏 `/stores/{id}/printer*` 系列接口，展示远端在线状态 |
 | 用户中心 | `/users` | 全 Mock | ✅ 已完成 | 对接 `/users/overview`、`/users/segments`、`/users/insights`、`/users/repurchase-trend`、`/users/segments/{id}/coupons`、POST `/users/segments/{id}/send-coupon`、`/reviews/stats`、`/reviews`；Supabase realtime 替换为 TanStack Query |
 | 营销中心 | `/marketing` | 全 Mock | ✅ 已完成 | 对接 `/marketing/overview`、`/marketing/analytics/campaigns`、`/marketing/analytics/coupons`、`/coupons/*`（列表/创建/更新/状态）、`/campaigns/*`（列表/创建/状态）、`/campaigns/audience-estimate`、`GET /users/coupons?phone=`（用户手机号反查） |
 | 财务中心 | `/finance` | Mock fallback | ✅ 已完成 | 对接 `/finance/summary`、`/finance/cashflow`、`/finance/operation-trend`、`/finance/fund-pool`、`/finance/payables`、`/finance/settlements`、`POST /finance/settlements/{id}/confirm`、`GET /finance/settlements/export`（Blob下载）、`GET /orders/export`（Blob下载）；Supabase 全部移除，前端 xlsx 生成替换为服务端导出；成本构成从 usePayables 实时获取 |

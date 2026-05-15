@@ -39,6 +39,7 @@ import {
   useStoreLoginLogs,
   useStoreDailySummary,
 } from "@/hooks/use-stores";
+import { PrinterTab } from "@/components/merchants/PrinterTab";
 import { toast } from "@/hooks/use-toast";
 
 const roleLabels: Record<string, string> = {
@@ -387,12 +388,13 @@ export function StoreDetailDrawer({
         </SheetHeader>
 
         <Tabs defaultValue="basic" className="w-full" onValueChange={handleTabChange}>
-          <TabsList className="grid w-full grid-cols-5 mb-6">
+          <TabsList className="grid w-full grid-cols-6 mb-6">
             <TabsTrigger value="basic">基础信息</TabsTrigger>
             <TabsTrigger value="details">门店详情</TabsTrigger>
             <TabsTrigger value="orders">订单统计</TabsTrigger>
             <TabsTrigger value="status">营业状态</TabsTrigger>
             <TabsTrigger value="accounts">账号管理</TabsTrigger>
+            <TabsTrigger value="printer">打印机</TabsTrigger>
           </TabsList>
 
           <TabsContent value="basic" className="space-y-4">
@@ -570,6 +572,12 @@ export function StoreDetailDrawer({
 
           <TabsContent value="accounts">
             {visitedTabs.has("accounts") && <AccountsTab storeId={formData.id} />}
+          </TabsContent>
+
+          <TabsContent value="printer">
+            {visitedTabs.has("printer") && (
+              <PrinterTab storeId={formData.id} storeName={formData.name} />
+            )}
           </TabsContent>
         </Tabs>
       </SheetContent>

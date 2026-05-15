@@ -4,10 +4,10 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CampaignForm } from "./CampaignForm";
-import { Plus, Play, Pause } from "lucide-react";
+import { Plus, Play, Pause, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
-import { useCampaigns, useUpdateCampaignStatus } from "@/hooks/use-marketing";
+import { useCampaigns, useUpdateCampaignStatus, type CampaignItem } from "@/hooks/use-marketing";
 
 const segmentLabels: Record<string, string> = {
   new: "新用户", active: "活跃老客", sleeping: "沉睡用户", lost: "流失用户", all: "全部",
@@ -30,7 +30,21 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
 
 export function CampaignList() {
   const [formOpen, setFormOpen] = useState(false);
+  const [editingCampaign, setEditingCampaign] = useState<CampaignItem | null>(null);
   const [publishTarget, setPublishTarget] = useState<{ id: string; name: string } | null>(null);
+
+  const openCreate = () => {
+    setEditingCampaign(null);
+    setFormOpen(true);
+  };
+  const openEdit = (c: CampaignItem) => {
+    setEditingCampaign(c);
+    setFormOpen(true);
+  };
+  const handleFormOpenChange = (open: boolean) => {
+    setFormOpen(open);
+    if (!open) setEditingCampaign(null);
+  };
 
   const { data: campaignsData } = useCampaigns();
   const campaigns = campaignsData?.items ?? [];
@@ -67,13 +81,15 @@ export function CampaignList() {
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button size="sm" onClick={() => setFormOpen(true)}>
+        <Button size="sm" onClick={openCreate}>
           <Plus className="w-4 h-4 mr-1" />
           创建活动
         </Button>
       </div>
 
-      {formOpen && <CampaignForm open={formOpen} onOpenChange={setFormOpen} />}
+      {formOpen && (
+        <CampaignForm open={formOpen} onOpenChange={handleFormOpenChange} editing={editingCampaign} />
+      )}
 
       <AlertDialog open={!!publishTarget} onOpenChange={(open) => !open && setPublishTarget(null)}>
         <AlertDialogContent>
@@ -130,15 +146,29 @@ export function CampaignList() {
                     {c.startAt ? format(new Date(c.startAt), "MM/dd HH:mm") : "-"}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7"
-                      onClick={() => handleToggle(c.id, c.name, c.status)}
-                      disabled={toggleMutation.isPending || isEnded}
-                    >
-                      {c.status === "active" ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                    </Button>
+                    <div className="flex justify-end gap-1">
+                      {c.status === "draft" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => openEdit(c)}
+                          title="编辑草稿"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={() => handleToggle(c.id, c.name, c.status)}
+                        disabled={toggleMutation.isPending || isEnded}
+                        title={c.status === "active" ? "暂停" : c.status === "draft" ? "发布" : "启动"}
+                      >
+                        {c.status === "active" ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               );
