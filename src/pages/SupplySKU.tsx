@@ -26,6 +26,7 @@ import {
   useCategories, useCreateCategory, useUpdateCategory, useDeleteCategory,
   type Category,
 } from "@/hooks/use-supply-categories";
+import { ERROR_CODES, isApiError } from "@/lib/request";
 
 // Backend stores Chinese values; these maps normalize legacy English keys to Chinese for display
 const MAIN_CATEGORY_LABELS: Record<string, string> = {
@@ -410,10 +411,13 @@ export default function SupplySKU() {
 // ── Product Dialog ────────────────────────────────────────────────────────────
 
 function ProductDialog({ product }: { product?: Product }) {
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(product?.name || "");
   const [price, setPrice] = useState(product?.price?.toString() || "0");
-  const [isActive, setIsActive] = useState(product?.isActive ?? true);
+  // 上架前提：BOM 必须已配置（新建产品默认下架，确保流程：先建产品 → 配 BOM → 再上架）
+  const bomConfigured = product?.bomConfigured ?? false;
+  const [isActive, setIsActive] = useState(product?.isActive ?? false);
   const [imageUrl, setImageUrl] = useState(product?.imageUrl || "");
   const [categoryId, setCategoryId] = useState(product?.categoryId || "");
   const [descZh, setDescZh] = useState(product?.descZh || "");
@@ -443,12 +447,25 @@ function ProductDialog({ product }: { product?: Product }) {
       specZh: specZh.trim() || null,
       specEn: specEn.trim() || null,
     };
+    const onError = (err: Error) => {
+      if (isApiError(err) && err.code === ERROR_CODES.PRODUCT_BOM_REQUIRED) {
+        toast.error("上架前请先配置物料 BOM", {
+          action: product ? {
+            label: "去配置",
+            onClick: () => navigate(`/supply/bom?productId=${product.id}`),
+          } : undefined,
+        });
+        return;
+      }
+      toast.error(err.message || "操作失败");
+    };
+
     if (isEdit) {
       updateMutation.mutate(
         { id: product.id, ...payload },
         {
           onSuccess: () => { toast.success("产品已更新"); setOpen(false); },
-          onError: () => toast.error("操作失败"),
+          onError,
         }
       );
     } else {
@@ -456,9 +473,9 @@ function ProductDialog({ product }: { product?: Product }) {
         onSuccess: () => {
           toast.success("产品已添加");
           setOpen(false);
-          setName(""); setPrice("0"); setIsActive(true); setImageUrl(""); setCategoryId(""); setDescZh(""); setDescEn(""); setTagZh(""); setTagEn(""); setSpecZh(""); setSpecEn("");
+          setName(""); setPrice("0"); setIsActive(false); setImageUrl(""); setCategoryId(""); setDescZh(""); setDescEn(""); setTagZh(""); setTagEn(""); setSpecZh(""); setSpecEn("");
         },
-        onError: () => toast.error("操作失败"),
+        onError,
       });
     }
   };
@@ -527,13 +544,32 @@ function ProductDialog({ product }: { product?: Product }) {
           </div>
           <div className="space-y-2">
             <Label>状态</Label>
-            <Select value={isActive ? "active" : "inactive"} onValueChange={(v) => setIsActive(v === "active")}>
+            <Select
+              value={isActive ? "active" : "inactive"}
+              onValueChange={(v) => {
+                if (v === "active" && isEdit && !bomConfigured) {
+                  toast.error("上架前请先配置物料 BOM", {
+                    action: {
+                      label: "去配置",
+                      onClick: () => navigate(`/supply/bom?productId=${product!.id}`),
+                    },
+                  });
+                  return;
+                }
+                setIsActive(v === "active");
+              }}
+            >
               <SelectTrigger className="bg-background border-border"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="active">上架</SelectItem>
+                <SelectItem value="active" disabled={isEdit && !bomConfigured}>
+                  上架{isEdit && !bomConfigured ? "（需先配置 BOM）" : ""}
+                </SelectItem>
                 <SelectItem value="inactive">下架</SelectItem>
               </SelectContent>
             </Select>
+            {!isEdit && (
+              <p className="text-[11px] text-muted-foreground/70">新建产品默认下架，请配置物料 BOM 后再上架</p>
+            )}
           </div>
           <Button onClick={handleSave} disabled={!name.trim() || isPending} className="w-full bg-primary hover:bg-primary/90">
             {isPending ? "保存中..." : "保存"}
@@ -937,7 +973,13 @@ function DeleteCategoryButton({ category }: { category: Category }) {
           <AlertDialogAction
             className="bg-destructive hover:bg-destructive/90"
             onClick={() => deleteMutation.mutate(category.id, {
-              onError: (e: Error) => toast.error(e.message || "删除失败，请先移除关联产品"),
+              onError: (e: Error) => {
+                if (isApiError(e) && e.code === ERROR_CODES.CATEGORY_HAS_PRODUCTS) {
+                  toast.error("分类下仍有产品，请先迁移或下架");
+                } else {
+                  toast.error(e.message || "删除失败");
+                }
+              },
             })}
           >
             删除

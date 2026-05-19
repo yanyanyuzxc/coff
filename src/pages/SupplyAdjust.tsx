@@ -23,6 +23,7 @@ import {
   useStoreInventorySnapshot,
   useCreateInventoryAdjustment,
 } from "@/hooks/use-supply-adjust";
+import { ERROR_CODES, isApiError } from "@/lib/request";
 
 const DIFF_REASONS = [
   { id: "normal_loss", label: "正常损耗" },
@@ -80,7 +81,13 @@ export default function SupplyAdjust() {
           resetForm();
           setIsDrawerOpen(false);
         },
-        onError: (err) => toast.error("校准失败", { description: err.message }),
+        onError: (err) => {
+          if (isApiError(err) && err.code === ERROR_CODES.CONCURRENT_CONFLICT) {
+            toast.error("库存被其他人同时修改，请刷新重试");
+          } else {
+            toast.error("校准失败", { description: err.message });
+          }
+        },
       }
     );
   };

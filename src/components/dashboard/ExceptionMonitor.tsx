@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Volume2, VolumeX, Clock, Package, CheckCircle, Server, Star, ThumbsDown, WifiOff, Wrench } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Volume2, VolumeX, Clock, Package, CheckCircle, Server, Star, ThumbsDown, WifiOff, Wrench, Check, Loader2 } from "lucide-react";
 import { cn, formatTimeHMS } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useDashboardAlerts } from "@/hooks/use-dashboard";
+import { useMarkReviewReviewed } from "@/hooks/use-reviews";
+import { toast } from "sonner";
 import type { AlertItem } from "@/hooks/use-dashboard";
 
 // P0 紧急红、P1 重要橙、F2 普通蓝
@@ -54,10 +56,30 @@ const TYPE_LABELS: Record<AlertItem["type"], string> = {
 export function ExceptionMonitor() {
   const { data } = useDashboardAlerts();
   const [soundEnabled, setSoundEnabled] = useState(false);
+  // 本地立即隐藏已标记的差评，避免 30s 缓存导致按钮按下没反应
+  const [locallyMarked, setLocallyMarked] = useState<Set<string>>(new Set());
+  const markReviewed = useMarkReviewReviewed();
 
-  const alerts = data?.items ?? [];
+  const alerts = useMemo(
+    () => (data?.items ?? []).filter((a) => !locallyMarked.has(a.id)),
+    [data?.items, locallyMarked],
+  );
   const highSeverityCount = data?.highCount ?? 0;
   const mediumCount = alerts.filter(a => a.severity === "medium").length;
+
+  const handleMarkReviewed = (alert: AlertItem) => {
+    markReviewed.mutate(alert.id, {
+      onSuccess: () => {
+        setLocallyMarked((prev) => {
+          const next = new Set(prev);
+          next.add(alert.id);
+          return next;
+        });
+        toast.success("已标记为已处理");
+      },
+      onError: (e: Error) => toast.error("操作失败", { description: e.message }),
+    });
+  };
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const pausedRef = useRef(false);
@@ -164,9 +186,29 @@ export function ExceptionMonitor() {
                       <span className={cn("font-medium", textColor)}>
                         {alert.title}
                       </span>
-                      <span className="text-[10px] text-muted-foreground numeric flex-shrink-0">
-                        {formatTimeHMS(alert.triggeredAt)}
-                      </span>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <span className="text-[10px] text-muted-foreground numeric">
+                          {formatTimeHMS(alert.triggeredAt)}
+                        </span>
+                        {!isClone && (alert.type === "reputation" || alert.type === "rating") && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-5 px-1.5 text-[10px] border-border/60 hover:border-primary/60"
+                            disabled={markReviewed.isPending && markReviewed.variables === alert.id}
+                            onClick={(e) => { e.stopPropagation(); handleMarkReviewed(alert); }}
+                          >
+                            {markReviewed.isPending && markReviewed.variables === alert.id ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <>
+                                <Check className="w-3 h-3 mr-0.5" />
+                                标记已处理
+                              </>
+                            )}
+                          </Button>
+                        )}
+                      </div>
                     </div>
                     <p className="text-muted-foreground mt-0.5 truncate">
                       {alert.detail}

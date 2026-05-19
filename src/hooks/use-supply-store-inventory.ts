@@ -184,6 +184,8 @@ export interface StocktakeItem {
   industryLossRate: number
   allowedLoss: number
   actualQty: number
+  // 单行盘点记录 ID；由后端在确认后写入，未确认行可能为 null
+  stocktakeId?: string | null
 }
 
 export interface StocktakeData {

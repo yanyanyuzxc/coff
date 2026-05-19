@@ -1,5 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import request from '@/lib/request'
+import request, { ERROR_CODES, isApiError } from '@/lib/request'
+
+async function withConcurrencyRetry<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn()
+  } catch (err) {
+    if (isApiError(err) && err.code === ERROR_CODES.CONCURRENT_CONFLICT) {
+      return await fn()
+    }
+    throw err
+  }
+}
 
 export interface InventoryAdjustmentLog {
   id: string
@@ -55,7 +66,7 @@ export function useCreateInventoryAdjustment() {
       actualQty: number
       reason: string
       forceConfirm?: boolean
-    }) => request.post('/supply/inventory-adjustments', payload),
+    }) => withConcurrencyRetry(() => request.post('/supply/inventory-adjustments', payload)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['supply', 'inventory-adjustments'] })
       queryClient.invalidateQueries({ queryKey: ['supply', 'store-inventory-snapshot'] })

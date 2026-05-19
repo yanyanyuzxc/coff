@@ -1,5 +1,17 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import request from '@/lib/request'
+import request, { ERROR_CODES, isApiError } from '@/lib/request'
+
+// 并发冲突自动重试一次的包装器
+async function withConcurrencyRetry<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn()
+  } catch (err) {
+    if (isApiError(err) && err.code === ERROR_CODES.CONCURRENT_CONFLICT) {
+      return await fn()
+    }
+    throw err
+  }
+}
 
 // ── HQ Inventory ─────────────────────────────────────────────────────────────
 
@@ -24,7 +36,9 @@ export function useAdjustHqInventory() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ inventoryId, actualQty, reason }: { inventoryId: string; actualQty: number; reason: string }) =>
-      request.post(`/supply/hq-inventory/${inventoryId}/adjust`, { actualQty, reason }),
+      withConcurrencyRetry(() =>
+        request.post(`/supply/hq-inventory/${inventoryId}/adjust`, { actualQty, reason })
+      ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['supply', 'hq-inventory'] }),
   })
 }

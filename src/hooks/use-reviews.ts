@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import request from "@/lib/request";
 
 // ─── 评价统计 ────────────────────────────────────────────────
@@ -31,5 +31,19 @@ export function useNegativeReviews() {
   return useQuery<NegativeReview[]>({
     queryKey: ["reviews", "negative"],
     queryFn: () => request.get("/reviews"),
+  });
+}
+
+// ─── 标记差评已处理 ─────────────────────────────────────────
+export function useMarkReviewReviewed() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ratingId: string) =>
+      request.post<void>(`/reviews/${ratingId}/mark-reviewed`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["dashboard", "alerts"] });
+      queryClient.invalidateQueries({ queryKey: ["reviews", "negative"] });
+      queryClient.invalidateQueries({ queryKey: ["reviews", "stats"] });
+    },
   });
 }

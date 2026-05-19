@@ -1,6 +1,28 @@
 import axios, { AxiosRequestConfig } from 'axios'
 import { authStorage, refreshTokens } from '@/hooks/use-auth'
 
+// 业务错误码常量（后端约定）
+export const ERROR_CODES = {
+  HQ_INVENTORY_INSUFFICIENT: 11001,
+  CONCURRENT_CONFLICT: 11002,
+  CATEGORY_HAS_PRODUCTS: 12001,
+  PRODUCT_BOM_REQUIRED: 4002,
+  JOIN_APPLICATION_INVALID_STATE: 9005,
+} as const
+
+export class ApiError extends Error {
+  readonly code: number
+  constructor(code: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.code = code
+  }
+}
+
+export function isApiError(err: unknown): err is ApiError {
+  return err instanceof ApiError
+}
+
 const request = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
   timeout: 15000,
@@ -32,7 +54,7 @@ request.interceptors.response.use(
     }
     // 后端用 HTTP 200 + body.code >= 400 表示业务错误时，主动抛出
     if (typeof payload?.code === 'number' && payload.code >= 400) {
-      return Promise.reject(new Error(payload.message ?? '请求失败'))
+      return Promise.reject(new ApiError(payload.code, payload.message ?? '请求失败'))
     }
     return payload?.data
   },

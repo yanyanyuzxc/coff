@@ -6,21 +6,30 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Loader2, Send, Eye, RefreshCw, Store } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Loader2, Send, Eye, RefreshCw, Store, XCircle } from "lucide-react";
 import {
   useJoinApplications,
   useJoinApplicationDetail,
   useNotifyLogin,
   useApproveApplication,
+  useRejectApplication,
   type AppStatus,
   type JoinApplication,
 } from "@/hooks/use-stores";
+import { ERROR_CODES, isApiError } from "@/lib/request";
 
 const STATUS_MAP: Record<AppStatus, { label: string; color: string }> = {
   pending_contact: { label: "待开通登录", color: "bg-amber-500/20 text-amber-400 border-amber-500/30" },
   invited: { label: "已开通登录 / 待商家补资料", color: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
   submitted: { label: "待审核", color: "bg-purple-500/20 text-purple-400 border-purple-500/30" },
   completed: { label: "已转正", color: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" },
+  rejected: { label: "已拒绝", color: "bg-rose-500/20 text-rose-400 border-rose-500/30" },
 };
 
 interface JoinApplicationsProps {
@@ -29,12 +38,15 @@ interface JoinApplicationsProps {
 
 export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
   const [reviewAppId, setReviewAppId] = useState<string | null>(null);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
 
   const { data, isLoading, isError } = useJoinApplications();
   const items = data?.items ?? [];
   const { data: reviewDetail, isLoading: detailLoading } = useJoinApplicationDetail(reviewAppId ?? undefined);
   const notifyLogin = useNotifyLogin();
   const approveApplication = useApproveApplication();
+  const rejectApplication = useRejectApplication();
 
   const handleNotifyLogin = (app: JoinApplication) => {
     const isResend = app.status === "invited";
@@ -42,7 +54,7 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
       onSuccess: () => {
         toast(
           isResend
-            ? { title: "已重新发送通知短信", description: `已向 ${app.phone} 重发登录通知` }
+            ? { title: "已重新激活账号", description: `${app.phone} 已可正常登录` }
             : { title: "已开放登录权限并通知商家", description: `已向 ${app.phone} 发送登录短信` },
         );
       },
@@ -57,11 +69,33 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
       { applicationId: app.id },
       {
         onSuccess: (result) => {
-          toast({ title: "审核通过", description: `门店「${result.store_name}」已激活` });
+          toast({ title: "审核通过", description: `门店「${result.store_name}」已激活，已自动发送通知短信` });
           setReviewAppId(null);
         },
         onError: () => {
           toast({ title: "审核失败", description: "无法完成审核", variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  const handleConfirmReject = () => {
+    if (!reviewAppId || !rejectReason.trim()) return;
+    rejectApplication.mutate(
+      { applicationId: reviewAppId, reason: rejectReason.trim() },
+      {
+        onSuccess: () => {
+          toast({ title: "已拒绝该申请", description: "拒绝短信已发送给商家" });
+          setRejectOpen(false);
+          setRejectReason("");
+          setReviewAppId(null);
+        },
+        onError: (err: Error) => {
+          if (isApiError(err) && err.code === ERROR_CODES.JOIN_APPLICATION_INVALID_STATE) {
+            toast({ title: "操作失败", description: "申请状态不允许此操作", variant: "destructive" });
+          } else {
+            toast({ title: "拒绝失败", description: err.message || "无法完成操作", variant: "destructive" });
+          }
         },
       },
     );
@@ -86,8 +120,8 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
           <div className="flex gap-2 justify-end">
             <Button size="sm" variant="outline" onClick={() => handleNotifyLogin(app)} disabled={isLoading}
               className="border-muted text-muted-foreground hover:bg-muted/20">
-              <RefreshCw className="w-3 h-3 mr-1" />
-              重发通知
+              {isLoading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <RefreshCw className="w-3 h-3 mr-1" />}
+              重新激活账号
             </Button>
             <Button size="sm" variant="outline" onClick={() => setReviewAppId(app.id)}
               className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10">
@@ -264,9 +298,18 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
                   暂不处理
                 </Button>
                 <Button
+                  variant="outline"
+                  className="flex-1 border-rose-500/50 text-rose-400 hover:bg-rose-500/10"
+                  onClick={() => { setRejectReason(""); setRejectOpen(true); }}
+                  disabled={approveApplication.isPending || rejectApplication.isPending}
+                >
+                  <XCircle className="w-4 h-4 mr-1" />
+                  拒绝
+                </Button>
+                <Button
                   className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
                   onClick={() => handleApprove(reviewDetail)}
-                  disabled={approveApplication.isPending}
+                  disabled={approveApplication.isPending || rejectApplication.isPending}
                 >
                   {approveApplication.isPending ? (
                     <Loader2 className="w-4 h-4 animate-spin mr-1" />
@@ -278,6 +321,39 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
           ) : null}
         </SheetContent>
       </Sheet>
+
+      {/* Reject Dialog */}
+      <AlertDialog open={rejectOpen} onOpenChange={(open) => { setRejectOpen(open); if (!open) setRejectReason(""); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>拒绝该加盟申请</AlertDialogTitle>
+            <AlertDialogDescription>
+              拒绝原因将通过短信发送给申请商家，请如实填写。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2 py-2">
+            <Label className="text-xs text-muted-foreground">拒绝原因（必填）</Label>
+            <Textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="如：营业执照不齐 / 门店地址不符合条件"
+              rows={3}
+              maxLength={200}
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={rejectApplication.isPending}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleConfirmReject(); }}
+              disabled={!rejectReason.trim() || rejectApplication.isPending}
+              className="bg-rose-600 hover:bg-rose-700 text-white"
+            >
+              {rejectApplication.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+              确认拒绝
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

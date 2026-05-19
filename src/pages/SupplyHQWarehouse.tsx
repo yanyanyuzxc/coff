@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useMaterials } from "@/hooks/use-supply-sku";
 import { DeadlineDialog } from "@/components/supply/DeadlineDialog";
+import { ERROR_CODES, isApiError } from "@/lib/request";
 import {
   useHqInventory, useAdjustHqInventory,
   useHqInbounds, useCreateHqInbound,
@@ -42,7 +43,13 @@ function StockOverview() {
           setAdjustReason("");
           toast.success("库存已调整");
         },
-        onError: () => toast.error("调整失败"),
+        onError: (e: Error) => {
+          if (isApiError(e) && e.code === ERROR_CODES.CONCURRENT_CONFLICT) {
+            toast.error("库存被其他人同时修改，请刷新重试");
+          } else {
+            toast.error("调整失败", { description: e.message });
+          }
+        },
       }
     );
   };
@@ -462,7 +469,13 @@ function OutboundExecution() {
             { outboundId: pendingOutboundId, deadlineAt },
             {
               onSuccess: () => { setShipDialogOpen(false); toast.success("已确认发货", { description: "配送单号已生成" }); },
-              onError: (e) => toast.error("发货失败", { description: e.message }),
+              onError: (e) => {
+                if (isApiError(e) && e.code === ERROR_CODES.HQ_INVENTORY_INSUFFICIENT) {
+                  toast.error("总仓库存不足，请先采购入库");
+                } else {
+                  toast.error("发货失败", { description: e.message });
+                }
+              },
             }
           );
         }}

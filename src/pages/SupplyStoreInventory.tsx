@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { ArrowLeft, Store, BarChart3, Settings2, Truck, ShoppingCart, ClipboardCheck, ChevronRight, AlertTriangle, CheckCircle, Download, Search, ChevronDown, ChevronUp, Package } from "lucide-react";
+import { ArrowLeft, Store, BarChart3, Settings2, Truck, ShoppingCart, ClipboardCheck, ChevronRight, AlertTriangle, CheckCircle, Download, Search, ChevronDown, ChevronUp, Package, Receipt } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,8 +14,11 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { DeadlineDialog } from "@/components/supply/DeadlineDialog";
+import { useCreateCompensation, type CompensationReason } from "@/hooks/use-compensations";
 import { useDosSnapshot, type StoreDosStat, type DosStatus } from "@/hooks/use-supply-dashboard";
 import { useStoreInventorySnapshot } from "@/hooks/use-supply-adjust";
 import { useStores } from "@/hooks/use-stores";
@@ -28,6 +31,7 @@ import {
   useThresholdOverview,
   type MerchantRequest,
 } from "@/hooks/use-supply-store-inventory";
+import { ERROR_CODES, isApiError } from "@/lib/request";
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
@@ -372,10 +376,10 @@ function SmartReplenishTab() {
       {
         onSuccess: () => {
           setDeadlineDialogOpen(false);
-          toast.success(`已发送 ${selectedStores.size} 家门店的配货单至总部`);
+          toast.success("已发货", { description: `共 ${selectedStores.size} 家门店` });
           setSelectedStores(new Set());
         },
-        onError: () => toast.error("发送失败"),
+        onError: (e: Error) => toast.error("发货失败", { description: e.message }),
       }
     );
   };
@@ -695,13 +699,134 @@ function MerchantRequestsTab() {
             { requestId: pendingRequestId, deadlineAt },
             {
               onSuccess: () => { setShipDialogOpen(false); toast.success("已确认发货"); },
-              onError: () => toast.error("操作失败"),
+              onError: (e: Error) => {
+                if (isApiError(e) && e.code === ERROR_CODES.HQ_INVENTORY_INSUFFICIENT) {
+                  toast.error("总仓库存不足，请先采购入库");
+                } else {
+                  toast.error("操作失败", { description: e.message });
+                }
+              },
             }
           );
         }}
         loading={shipMutation.isPending}
       />
     </div>
+  );
+}
+
+// ── Compensation Dialog (inline trigger inside Audit) ─────────────────────────
+
+function CompensateDialog({
+  stocktakeId,
+  materialName,
+  unitUsage,
+  excessLoss,
+  unitCost,
+}: {
+  stocktakeId: string;
+  materialName: string;
+  unitUsage: string;
+  excessLoss: number;
+  unitCost?: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const suggested = unitCost && unitCost > 0 ? (unitCost * excessLoss).toFixed(2) : "";
+  const [amount, setAmount] = useState(suggested);
+  const [reason, setReason] = useState<CompensationReason>("stocktake_loss");
+  const [remark, setRemark] = useState("");
+
+  const createMutation = useCreateCompensation();
+
+  const handleSubmit = () => {
+    const amt = Number(amount);
+    if (!amount || isNaN(amt) || amt <= 0) {
+      toast.error("赔偿金额必须大于 0");
+      return;
+    }
+    createMutation.mutate(
+      {
+        stocktakeId,
+        amount: amt.toFixed(2),
+        reason,
+        remark: remark.trim() || undefined,
+      },
+      {
+        onSuccess: () => {
+          toast.success("赔偿单已生成");
+          setOpen(false);
+          setRemark("");
+        },
+        onError: (e: Error) => toast.error(e.message || "生成失败"),
+      },
+    );
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => {
+      setOpen(v);
+      if (v) {
+        setAmount(suggested);
+        setReason("stocktake_loss");
+        setRemark("");
+      }
+    }}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" className="h-7 text-xs border-red-500/30 text-red-400 hover:bg-red-500/10">
+          <Receipt className="w-3 h-3 mr-1" />生成赔偿单
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="bg-card border-border sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>生成赔偿单 — {materialName}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 pt-2">
+          <div className="text-xs text-muted-foreground bg-[#1a1a1a] border border-[#333] rounded p-2 space-y-0.5">
+            <div>超额损耗：<span className="font-mono text-red-400">{excessLoss.toFixed(1)} {unitUsage}</span></div>
+            {unitCost && unitCost > 0 && (
+              <div>参考单价：<span className="font-mono">¥{unitCost.toFixed(4)}/{unitUsage}</span></div>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">赔偿金额 (¥) *</Label>
+            <Input
+              type="number"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="0.00"
+              className="bg-background border-border font-mono"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">原因 *</Label>
+            <Select value={reason} onValueChange={(v) => setReason(v as CompensationReason)}>
+              <SelectTrigger className="bg-background border-border"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="stocktake_loss">盘点亏损</SelectItem>
+                <SelectItem value="damaged">物料损坏</SelectItem>
+                <SelectItem value="other">其他</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">备注</Label>
+            <Textarea
+              value={remark}
+              onChange={(e) => setRemark(e.target.value)}
+              placeholder="可选,说明赔偿背景或附加沟通记录"
+              className="bg-background border-border resize-none"
+              rows={3}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)} className="border-[#333]">取消</Button>
+          <Button onClick={handleSubmit} disabled={createMutation.isPending}>
+            {createMutation.isPending ? "生成中..." : "确认生成"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -794,6 +919,7 @@ function AuditTab() {
                   <th className="text-right p-3">允许损耗<br /><span className="font-normal opacity-60">理论×2%</span></th>
                   <th className="text-right p-3">超额损耗</th>
                   <th className="text-right p-3 text-red-400">需赔偿量<br /><span className="font-normal opacity-60 text-muted-foreground">差量 − 允许损耗</span></th>
+                  <th className="text-center p-3">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -831,6 +957,18 @@ function AuditTab() {
                             {excessLoss.toFixed(1)} {item.unitUsage}
                           </span>
                         ) : "—"}
+                      </td>
+                      <td className="p-3 text-center">
+                        {excessLoss > 0 && item.stocktakeId ? (
+                          <CompensateDialog
+                            stocktakeId={item.stocktakeId}
+                            materialName={item.materialName}
+                            unitUsage={item.unitUsage}
+                            excessLoss={excessLoss}
+                          />
+                        ) : (
+                          <span className="text-muted-foreground/40 text-xs">—</span>
+                        )}
                       </td>
                     </tr>
                   );

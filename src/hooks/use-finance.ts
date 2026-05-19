@@ -12,6 +12,10 @@ export interface Settlement {
   couponCount: number;
   couponCost: number;
   platformFee: number;
+  /** 物料/BOM 成本，后端聚合自该结算周期内已售商品 BOM */
+  bomCost?: number;
+  /** 该结算周期内合并的赔偿单总额 */
+  compensationTotal?: number;
   settlementAmount: number;
   status: "pending" | "completed";
   confirmedAt?: string;

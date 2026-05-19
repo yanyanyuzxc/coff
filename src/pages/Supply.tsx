@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Box, FileText, BarChart3, ClipboardList, Truck, Package, ShoppingCart, Warehouse, Store, BoxSelect } from "lucide-react";
+import { Box, FileText, BarChart3, ClipboardList, Truck, Package, ShoppingCart, Warehouse, Store, BoxSelect, Receipt } from "lucide-react";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const supplyModules = [
@@ -32,6 +32,12 @@ const supplyModules = [
     description: "袋型容量配置，控制出餐打包逻辑",
     icon: BoxSelect,
     path: "/supply/packing-rules",
+  },
+  {
+    title: "赔偿单管理",
+    description: "盘点超额损耗赔偿单追踪、撤销与结算回填",
+    icon: Receipt,
+    path: "/supply/compensations",
   },
 ];
 

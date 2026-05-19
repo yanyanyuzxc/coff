@@ -37,6 +37,7 @@ import {
   useDeleteCategory,
   type Category,
 } from '@/hooks/use-supply-categories'
+import { ERROR_CODES, isApiError } from '@/lib/request'
 
 // ── Category Dialog (Create / Edit) ──────────────────────────────────────────
 
@@ -181,7 +182,13 @@ function DeleteCategoryButton({ category }: { category: Category }) {
             className="bg-destructive hover:bg-destructive/90"
             onClick={() =>
               deleteMutation.mutate(category.id, {
-                onError: (e: Error) => toast.error(e.message || '删除失败，请先移除关联产品'),
+                onError: (e: Error) => {
+                  if (isApiError(e) && e.code === ERROR_CODES.CATEGORY_HAS_PRODUCTS) {
+                    toast.error('分类下仍有产品，请先迁移或下架')
+                  } else {
+                    toast.error(e.message || '删除失败')
+                  }
+                },
               })
             }
           >

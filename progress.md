@@ -15,11 +15,11 @@
 | 模块 | 路由 | 当前数据来源 | 迁移状态 | 备注 |
 |---|---|---|---|---|
 | Dashboard | `/dashboard` | Supabase realtime + Mock | ✅ 已完成 | 对接 `/dashboard/kpi`、`/dashboard/orders/stream`、`/dashboard/stores/map`、`/dashboard/alerts`；轮询替代 Supabase realtime；**需求文档核对 ✅**：①ExceptionMonitor severity 三色（high红/medium橙/low蓝）②Alert type 扩展为 order/supply/system/reputation 四分类 ③StoreMapItem.todayOrderCount 已对接，hover浮窗今日出单正常显示 |
-| 门店管理 | `/merchants` | Supabase + Mock | ✅ 已完成 | 对接 `/stores/*`（列表/创建/更新/删除/状态/概览/日汇总/账号/日志/打印机）、`/join-applications/*`（列表/邀请/审批）；`StoreData` 字段已从 snake_case 迁移到 camelCase；门店详情新增「打印机」Tab，支持云打印机绑定/换绑/解绑/测试打印，对接商鹏 `/stores/{id}/printer*` 系列接口，展示远端在线状态 |
+| 门店管理 | `/merchants` | Supabase + Mock | ✅ 已完成 | 对接 `/stores/*`（列表/创建/更新/删除/状态/概览/日汇总/账号/日志/打印机）、`/join-applications/*`（列表/邀请/审批/**拒绝**）；`StoreData` 字段已从 snake_case 迁移到 camelCase；门店详情新增「打印机」Tab，支持云打印机绑定/换绑/解绑/测试打印，对接商鹏 `/stores/{id}/printer*` 系列接口，展示远端在线状态；2026-05-19 适配后端 Wave 1+2+3：加盟审核 Sheet 加「拒绝」按钮（reason 必填，调 `POST /join-applications/{id}/reject`，9005 友好提示），AppStatus 扩 `rejected`，审核通过提示语补「已自动发送通知短信」 |
 | 用户中心 | `/users` | 全 Mock | ✅ 已完成 | 对接 `/users/overview`、`/users/segments`、`/users/insights`、`/users/repurchase-trend`、`/users/segments/{id}/coupons`、POST `/users/segments/{id}/send-coupon`、`/reviews/stats`、`/reviews`；Supabase realtime 替换为 TanStack Query |
 | 营销中心 | `/marketing` | 全 Mock | ✅ 已完成 | 对接 `/marketing/overview`、`/marketing/analytics/campaigns`、`/marketing/analytics/coupons`、`/coupons/*`（列表/创建/更新/状态）、`/campaigns/*`（列表/创建/状态）、`/campaigns/audience-estimate`、`GET /users/coupons?phone=`（用户手机号反查） |
 | 财务中心 | `/finance` | Mock fallback | ✅ 已完成 | 对接 `/finance/summary`、`/finance/cashflow`、`/finance/operation-trend`、`/finance/fund-pool`、`/finance/payables`、`/finance/settlements`、`POST /finance/settlements/{id}/confirm`、`GET /finance/settlements/export`（Blob下载）、`GET /orders/export`（Blob下载）；Supabase 全部移除，前端 xlsx 生成替换为服务端导出；成本构成从 usePayables 实时获取 |
-| 订单中心 | `/orders` | 全 Mock | ✅ 已完成 | 对接 `GET /orders`（分页列表）、`GET /orders/summary`（汇总栏聚合统计）、`GET /orders/export`（服务端导出，替换前端 xlsx 生成） |
+| 订单中心 | `/orders` | 全 Mock | ✅ 已完成 | 对接 `GET /orders`（分页列表）、`GET /orders/summary`（汇总栏聚合统计）、`GET /orders/export`（服务端导出，替换前端 xlsx 生成）；2026-05-19 状态筛选下拉补充 `completed`（已完成 — 自提/堂食订单首次纳入收益统计） |
 | 供应链总览 | `/supply` | 全 Mock | ✅ 已完成 | 纯静态导航卡片，无动态数据，无需 API 对接 |
 | 供应链 - Dashboard | `/supply/dashboard` | 全 Mock | ✅ 已完成 | 对接 `GET /supply/dos-snapshot`，移除 4 张 Supabase 表查询及前端 DoS 计算，dos 状态由前端阈值重新映射确保一致性 |
 | 供应链 - SKU | `/supply/sku` | 全 Mock | ✅ 已完成 | 对接 `GET/POST /supply/products`、`PUT /supply/products/{id}`、`GET/POST /supply/materials`、`PUT/DELETE /supply/materials/{id}`；字段 snake_case→camelCase，`bomConfigured` 直接从列表接口取，移除独立 BOM recipes 查询；产品支持 `categoryId/categoryName` 字段（通过分类选择下拉绑定） |
@@ -32,6 +32,7 @@
 | 供应链 - 门店库存 | `/supply/store-inventory` | 全 Mock | ✅ 已完成 | 对接 dos-snapshot(看板)、replenishment-policies/batch-apply(策略)、replenishment-suggestions+dispatch+auto-mode(推配)、merchant-requests CRUD+export(要货)、stocktake/confirm+export(盘点)；移除全部 Mock 常量和 initStores/initRequests；复用已有 hook |
 | 设置 | `/settings` | — | ✅ 已完成 | 对接 `GET/PUT/DELETE /supply/sku-share-configs`（SKU分成）+ `GET/PUT /settings`（服务距离）+ `GET/POST/PUT/DELETE /supply/categories`（产品分类 CRUD）；左侧导航三个板块；SKU分成支持 RATE/FIXED_AMOUNT 双模式行内编辑；服务距离支持行内编辑，范围 100~100000 m；产品分类支持新增/编辑/删除，含中英文名称和排序值 |
 | 供应链 - 打包规则 | `/supply/packing-rules` | — | ✅ 已完成 | 对接 `GET/POST /packaging-rules`、`PUT/DELETE /packaging-rules/{id}`；表格展示物料名称/容量/启用状态，支持新增（打包物类型物料下拉过滤）、启用/禁用切换、删除确认弹框 |
+| 供应链 - 赔偿单管理 | `/supply/compensations` | — | ✅ 已完成 | 对接 `POST /supply/stocktake/{stocktakeId}/compensate`（盘点审计行内入口，body 仅 amount/reason/remark）、`PATCH /supply/compensations/{id}/waive`（pending 撤销）、`GET /supply/compensations`（按 merchantId/status/settlementId 过滤）；结算流页面新增可展开行，按 settlementId 反查合并赔偿单，展示 bom_cost / compensation_total；商品上架前 BOM 校验：`PRODUCT_BOM_REQUIRED=4002`，未配置时禁用上架并提示跳转 BOM 配置页 |
 
 ## 状态说明
 

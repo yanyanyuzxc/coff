@@ -97,7 +97,7 @@ interface LoginLogListResponse {
 
 // ─── 加盟申请相关类型 ────────────────────────────────────────────────
 
-export type AppStatus = 'pending_contact' | 'invited' | 'submitted' | 'completed'
+export type AppStatus = 'pending_contact' | 'invited' | 'submitted' | 'completed' | 'rejected'
 
 export interface JoinApplication {
   id: string
@@ -369,6 +369,29 @@ export function useApproveApplication() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['join-applications'] })
       queryClient.invalidateQueries({ queryKey: ['stores'] })
+    },
+  })
+}
+
+// ─── 审批拒绝 ────────────────────────────────────────────────────────
+
+export function useRejectApplication() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      applicationId,
+      reason,
+    }: {
+      applicationId: string
+      reason: string
+    }) =>
+      request.post<{
+        application_id: string
+        application_status: string
+        phone: string
+      }>(`/join-applications/${applicationId}/reject`, { reason }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['join-applications'] })
     },
   })
 }

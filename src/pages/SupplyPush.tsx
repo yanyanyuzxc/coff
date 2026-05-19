@@ -75,10 +75,12 @@ export default function SupplyPush() {
       {
         onSuccess: () => {
           setDeadlineDialogOpen(false);
-          toast.success("配送已激活，预计到达 " + (summary?.estimatedDeliveryDate ?? ""));
+          toast.success("已发货", {
+            description: summary?.estimatedDeliveryDate ? `预计到达 ${summary.estimatedDeliveryDate}` : undefined,
+          });
           setEditedQty({});
         },
-        onError: () => toast.error("激活配送失败"),
+        onError: (e: Error) => toast.error("发货失败", { description: e.message }),
       }
     );
   };
