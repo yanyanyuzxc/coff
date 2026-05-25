@@ -1,6 +1,10 @@
 import { ArrowUpRight, Package, Store, Truck, Cpu, Ticket, MoreHorizontal } from "lucide-react";
 import { usePayables } from "@/hooks/use-finance";
 import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+const FREIGHT_TOOLTIP =
+  "UU 平台净支出 = 改派补贴（商家拒接/超时未接时平台为新商家承担的运费差额）+ 平台承担的 UU 取消手续费。商家承担的取消费通过结算扣回，不计入此项。";
 
 interface PayableItemProps {
   icon: React.ReactNode;
@@ -17,6 +21,13 @@ function PayableItem({ icon, label, value, percentage }: PayableItemProps) {
     return `¥${v.toLocaleString()}`;
   };
 
+  const isFreight = label.includes("运费");
+  const labelNode = (
+    <span className={cn("text-xs text-muted-foreground truncate", isFreight && "cursor-help underline decoration-dotted")}>
+      {label}
+    </span>
+  );
+
   return (
     <div className="flex items-center gap-2 p-2 bg-[#1a1a1a] rounded-lg">
       <div className="w-7 h-7 rounded bg-destructive/10 flex items-center justify-center text-destructive">
@@ -24,7 +35,16 @@ function PayableItem({ icon, label, value, percentage }: PayableItemProps) {
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground truncate">{label}</span>
+          {isFreight ? (
+            <Tooltip>
+              <TooltipTrigger asChild>{labelNode}</TooltipTrigger>
+              <TooltipContent side="top" className="text-xs max-w-[260px]">
+                {FREIGHT_TOOLTIP}
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            labelNode
+          )}
           <span className="font-mono text-xs font-bold text-destructive tabular-nums">
             {formatValue(value)}
           </span>

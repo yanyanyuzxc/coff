@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 import { useOrders, useOrdersSummary, useOrdersExport } from "@/hooks/use-orders";
 
@@ -45,7 +46,7 @@ export default function OrderCenter() {
   );
   const [dateTo, setDateTo] = useState<Date | undefined>(new Date());
   const [statusFilter, setStatusFilter] = useState("all");
-  const [keyword, setKeyword] = useState("");
+  const [keyword, setKeyword] = useState(searchParams.get("keyword") ?? "");
 
   const filters = {
     storeId,
@@ -311,7 +312,21 @@ export default function OrderCenter() {
                         )}
                       </TableCell>
                       <TableCell className="py-2 text-center">
-                        <Badge className={cn("text-[10px]", st.class)}>{st.label}</Badge>
+                        <div className="flex flex-col items-center gap-1">
+                          <Badge className={cn("text-[10px]", st.class)}>{st.label}</Badge>
+                          {Number(o.reassign_count ?? 0) > 0 && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Badge className="text-[10px] bg-orange-400/15 text-orange-400 border-orange-400/30 cursor-help">
+                                  改派 {o.reassign_count} 次
+                                </Badge>
+                              </TooltipTrigger>
+                              <TooltipContent side="left" className="text-xs">
+                                原: {o.original_merchant_name ?? "-"} → {o.store_name}
+                              </TooltipContent>
+                            </Tooltip>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   );

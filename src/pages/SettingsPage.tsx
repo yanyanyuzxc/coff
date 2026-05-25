@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { Settings, Percent, MapPin, AlertTriangle } from 'lucide-react'
+import { Settings, Percent, MapPin, AlertTriangle, Truck } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SkuSharePanel } from '@/components/settings/SkuSharePanel'
 import { ServiceRadiusPanel } from '@/components/settings/ServiceRadiusPanel'
 import { DosThresholdPanel } from '@/components/settings/DosThresholdPanel'
+import { UuEscalationPanel } from '@/components/settings/UuEscalationPanel'
 
 const NAV_ITEMS = [
   { id: 'sku-share', label: 'SKU 分成配置', icon: Percent },
   { id: 'service-radius', label: '服务距离设置', icon: MapPin },
   { id: 'dos-threshold', label: 'DoS 阈值设置', icon: AlertTriangle },
+  { id: 'uu-escalation', label: 'UU 配送异常阈值', icon: Truck },
 ] as const
 
 type NavId = (typeof NAV_ITEMS)[number]['id']
@@ -50,6 +52,7 @@ export default function SettingsPage() {
           {activeNav === 'sku-share' && <SkuSharePanel />}
           {activeNav === 'service-radius' && <ServiceRadiusPanel />}
           {activeNav === 'dos-threshold' && <DosThresholdPanel />}
+          {activeNav === 'uu-escalation' && <UuEscalationPanel />}
         </div>
       </div>
     </div>

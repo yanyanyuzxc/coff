@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Volume2, VolumeX, Clock, Package, CheckCircle, Server, Star, ThumbsDown, WifiOff, Wrench, Check, Loader2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { AlertTriangle, Volume2, VolumeX, Clock, Package, CheckCircle, Server, Star, ThumbsDown, WifiOff, Wrench, Check, Loader2, Car } from "lucide-react";
 import { cn, formatTimeHMS } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useDashboardAlerts } from "@/hooks/use-dashboard";
@@ -33,32 +34,50 @@ function getSeverityMeta(severity: AlertItem["severity"]) {
 
 function AlertIcon({ type, className }: { type: AlertItem["type"]; className?: string }) {
   switch (type) {
-    case "order":            return <Clock     className={className} />;
-    case "supply":           return <Package   className={className} />;
-    case "system":           return <Server    className={className} />;
-    case "reputation":       return <Star      className={className} />;
-    case "rating":           return <ThumbsDown className={className} />;
-    case "merchant_offline": return <WifiOff   className={className} />;
-    case "equipment":        return <Wrench    className={className} />;
+    case "order":               return <Clock     className={className} />;
+    case "supply":              return <Package   className={className} />;
+    case "system":              return <Server    className={className} />;
+    case "reputation":          return <Star      className={className} />;
+    case "rating":              return <ThumbsDown className={className} />;
+    case "merchant_offline":    return <WifiOff   className={className} />;
+    case "equipment":           return <Wrench    className={className} />;
+    case "delivery_escalation": return <Car       className={className} />;
   }
 }
 
 const TYPE_LABELS: Record<AlertItem["type"], string> = {
-  order:            "订单超时",
-  supply:           "库存不足",
-  system:           "系统监控",
-  reputation:       "口碑预警",
-  rating:           "差评",
-  merchant_offline: "商户离线",
-  equipment:        "设备故障",
+  order:               "订单超时",
+  supply:              "库存不足",
+  system:              "系统监控",
+  reputation:          "口碑预警",
+  rating:              "差评",
+  merchant_offline:    "商户离线",
+  equipment:           "设备故障",
+  delivery_escalation: "配送升级",
 };
+
+function extractOrderNo(detail: string): string | null {
+  const m = detail.match(/订单\s+([A-Za-z0-9-]+)/);
+  return m ? m[1] : null;
+}
 
 export function ExceptionMonitor() {
   const { data } = useDashboardAlerts();
+  const navigate = useNavigate();
   const [soundEnabled, setSoundEnabled] = useState(false);
   // 本地立即隐藏已标记的差评，避免 30s 缓存导致按钮按下没反应
   const [locallyMarked, setLocallyMarked] = useState<Set<string>>(new Set());
   const markReviewed = useMarkReviewReviewed();
+
+  const handleAlertClick = (alert: AlertItem) => {
+    if (alert.type !== "delivery_escalation") return;
+    const orderNo = extractOrderNo(alert.detail);
+    if (orderNo) {
+      navigate(`/orders?keyword=${encodeURIComponent(orderNo)}`);
+    } else {
+      navigate("/orders");
+    }
+  };
 
   const alerts = useMemo(
     () => (data?.items ?? []).filter((a) => !locallyMarked.has(a.id)),
@@ -165,14 +184,19 @@ export function ExceptionMonitor() {
           [...alerts, ...alerts].map((alert, index) => {
             const isClone = index >= alerts.length;
             const { textColor, bgClass, pulse } = getSeverityMeta(alert.severity);
+            const isClickable = !isClone && alert.type === "delivery_escalation";
             return (
               <div
                 key={isClone ? `${alert.id}-clone` : alert.id}
                 aria-hidden={isClone || undefined}
+                onClick={isClickable ? () => handleAlertClick(alert) : undefined}
+                role={isClickable ? "button" : undefined}
+                tabIndex={isClickable ? 0 : undefined}
                 className={cn(
                   "relative px-2.5 py-2 rounded text-xs transition-all duration-300 overflow-hidden",
                   bgClass,
-                  index === 0 && "animate-fade-in"
+                  index === 0 && "animate-fade-in",
+                  isClickable && "cursor-pointer hover:brightness-125",
                 )}
               >
                 {pulse && (

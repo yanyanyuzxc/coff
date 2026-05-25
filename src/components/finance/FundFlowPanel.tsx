@@ -1,6 +1,10 @@
 import { ArrowDownLeft, ArrowUpRight, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCashflowData } from "@/hooks/use-finance";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+const FREIGHT_TOOLTIP =
+  "UU 平台净支出 = 改派补贴（商家拒接/超时未接时平台为新商家承担的运费差额）+ 平台承担的 UU 取消手续费。商家承担的取消费通过结算扣回，不计入此项。";
 
 interface FlowItemProps {
   label: string;
@@ -24,6 +28,13 @@ function FlowItem({ label, value, type, percentage }: FlowItemProps) {
     : <ArrowUpRight className="w-3.5 h-3.5" />;
   const getBarColor = () => type === "income" ? "bg-success" : "bg-destructive";
 
+  const isFreight = label.includes("运费");
+  const labelNode = (
+    <span className={cn("text-xs text-[#9CA3AF] truncate", isFreight && "cursor-help underline decoration-dotted")}>
+      {label}
+    </span>
+  );
+
   return (
     <div className="flex items-center gap-2 py-1.5 border-b border-[#222] last:border-0">
       <div className={cn("flex items-center justify-center w-6 h-6 rounded bg-[#1a1a1a]", getColor())}>
@@ -31,7 +42,16 @@ function FlowItem({ label, value, type, percentage }: FlowItemProps) {
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between mb-0.5">
-          <span className="text-xs text-[#9CA3AF] truncate">{label}</span>
+          {isFreight ? (
+            <Tooltip>
+              <TooltipTrigger asChild>{labelNode}</TooltipTrigger>
+              <TooltipContent side="right" className="text-xs max-w-[260px]">
+                {FREIGHT_TOOLTIP}
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            labelNode
+          )}
           <span className={cn("font-mono text-xs font-bold tabular-nums", getColor())}>
             {formatValue(value)}
           </span>

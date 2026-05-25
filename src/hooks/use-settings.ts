@@ -12,6 +12,9 @@ export interface SystemSettingsResponse {
   serviceRadiusMeters: number
   dosMeltdownThreshold: number
   dosWarningThreshold: number
+  storeOrderCapacity: number | null
+  uuDispatchTimeoutMinutes: number | null
+  uuDriverCancelThreshold: number | null
   updatedAt: string | null
 }
 
@@ -19,6 +22,9 @@ export interface UpdateSystemSettingsRequest {
   serviceRadiusMeters?: number
   dosMeltdownThreshold?: number
   dosWarningThreshold?: number
+  storeOrderCapacity?: number
+  uuDispatchTimeoutMinutes?: number
+  uuDriverCancelThreshold?: number
 }
 
 const systemSettingsKey = ['settings', 'system'] as const

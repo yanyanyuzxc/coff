@@ -28,6 +28,9 @@ export interface OrderResponse {
   created_at: string
   updated_at: string
   items: OrderItemDto[]
+  reassign_count: number | null
+  original_merchant_id: string | null
+  original_merchant_name: string | null
 }
 
 export interface OrderListResponse {

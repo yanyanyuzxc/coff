@@ -90,7 +90,15 @@ export function useStoreMap() {
 
 export interface AlertItem {
   id: string
-  type: "order" | "supply" | "system" | "reputation" | "rating" | "merchant_offline" | "equipment"
+  type:
+    | "order"
+    | "supply"
+    | "system"
+    | "reputation"
+    | "rating"
+    | "merchant_offline"
+    | "equipment"
+    | "delivery_escalation"
   title: string
   detail: string
   triggeredAt: string

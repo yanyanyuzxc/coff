@@ -956,6 +956,47 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseStocktakeConfirmResponse"
+  /supply/stocktake/{stocktakeId}/compensate:
+    post:
+      tags:
+      - compensation-controller
+      operationId: createCompensation
+      parameters:
+      - name: stocktakeId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: merchantId
+        in: query
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCompensationRequest"
+        required: true
+      responses:
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCompensationResponse"
   /supply/restock-batches:
     post:
       tags:
@@ -1911,6 +1952,42 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponsePackagingRuleResponse"
+  /join-applications/{applicationId}/reject:
+    post:
+      tags:
+      - join-application-controller
+      operationId: reject
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectApplicationRequest"
+        required: true
+      responses:
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseRejectApplicationResponse"
   /join-applications/{applicationId}/notify-login:
     post:
       tags:
@@ -2384,6 +2461,36 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseSupplyProductResponse"
+  /supply/compensations/{id}/waive:
+    patch:
+      tags:
+      - compensation-controller
+      operationId: waiveCompensation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCompensationResponse"
   /stores/{storeId}/status:
     patch:
       tags:
@@ -3402,6 +3509,60 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseListDirectSupplyLedgerResponse"
+  /supply/compensations:
+    get:
+      tags:
+      - compensation-controller
+      operationId: listCompensations
+      parameters:
+      - name: merchantId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: settlementId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCompensationListResponse"
   /stores/{storeId}/login-logs:
     get:
       tags:
@@ -4722,6 +4883,16 @@ components:
           minimum: 10
           type: integer
           format: int32
+        uuDispatchTimeoutMinutes:
+          maximum: 240
+          minimum: 5
+          type: integer
+          format: int32
+        uuDriverCancelThreshold:
+          maximum: 20
+          minimum: 1
+          type: integer
+          format: int32
     ApiResponseSystemSettingsResponse:
       type: object
       properties:
@@ -4745,6 +4916,12 @@ components:
           type: number
           format: double
         storeOrderCapacity:
+          type: integer
+          format: int32
+        uuDispatchTimeoutMinutes:
+          type: integer
+          format: int32
+        uuDriverCancelThreshold:
           type: integer
           format: int32
         updatedAt:
@@ -5055,6 +5232,59 @@ components:
         updatedCount:
           type: integer
           format: int32
+    CreateCompensationRequest:
+      required:
+      - amount
+      - reason
+      type: object
+      properties:
+        amount:
+          minimum: 0.01
+          exclusiveMinimum: false
+          type: number
+        reason:
+          type: string
+        remark:
+          type: string
+    ApiResponseCompensationResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/CompensationResponse"
+    CompensationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        stocktakeId:
+          type: string
+        merchantId:
+          type: string
+        materialId:
+          type: string
+        compensationAmount:
+          type: number
+        status:
+          type: string
+        reason:
+          type: string
+        remark:
+          type: string
+        operatorId:
+          type: string
+        settlementId:
+          type: string
+        settledAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
     RestockBatchCreateRequest:
       required:
       - items
@@ -5770,6 +6000,32 @@ components:
         capacity:
           type: integer
           format: int32
+    RejectApplicationRequest:
+      required:
+      - reason
+      type: object
+      properties:
+        reason:
+          type: string
+    ApiResponseRejectApplicationResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/RejectApplicationResponse"
+    RejectApplicationResponse:
+      type: object
+      properties:
+        application_id:
+          type: string
+        application_status:
+          type: string
+        phone:
+          type: string
     ApiResponseNotifyLoginResponse:
       type: object
       properties:
@@ -6981,6 +7237,32 @@ components:
           type: string
         status:
           type: string
+    ApiResponseCompensationListResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/CompensationListResponse"
+    CompensationListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompensationResponse"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
     ApiResponseListCategoryResponse:
       type: object
       properties:
@@ -7306,6 +7588,13 @@ components:
         updated_at:
           type: string
           format: date-time
+        reassign_count:
+          type: integer
+          format: int32
+        original_merchant_id:
+          type: string
+        original_merchant_name:
+          type: string
     ApiResponseOrderSummaryResponse:
       type: object
       properties:
