@@ -507,7 +507,7 @@ export interface CouponAnalyticsItem {
 export type PagedResponseCouponAnalyticsItem = PagedResponse<CouponAnalyticsItem>
 
 export interface SendCouponRequest {
-  couponId: string
+  couponTemplateId: string
 }
 
 export interface SendCouponResponse {

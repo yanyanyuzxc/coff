@@ -102,9 +102,9 @@ export interface SendCouponResponse {
 
 export function useSendCoupon() {
   const queryClient = useQueryClient();
-  return useMutation<SendCouponResponse, Error, { segmentId: string; couponId: string }>({
-    mutationFn: ({ segmentId, couponId }) =>
-      request.post(`/users/segments/${segmentId}/send-coupon`, { couponId }),
+  return useMutation<SendCouponResponse, Error, { segmentId: string; couponTemplateId: string }>({
+    mutationFn: ({ segmentId, couponTemplateId }) =>
+      request.post(`/users/segments/${segmentId}/send-coupon`, { couponTemplateId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users", "segments"] });
     },

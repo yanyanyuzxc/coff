@@ -32,7 +32,7 @@ export function CouponDialog({ open, onOpenChange, segment }: CouponDialogProps)
     if (!selectedCoupon || !segment) return;
     const coupon = couponOptions.find((c) => c.id === selectedCoupon);
     sendCoupon.mutate(
-      { segmentId: segment.id, couponId: selectedCoupon },
+      { segmentId: segment.id, couponTemplateId: selectedCoupon },
       {
         onSuccess: (res) => {
           toast.success("营销指令已下达！", {
