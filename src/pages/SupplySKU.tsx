@@ -795,10 +795,12 @@ function MaterialDialog({ material }: { material?: Material }) {
                 type="number"
                 value={fullCapacity}
                 onChange={(e) => setFullCapacity(e.target.value)}
-                placeholder="如：1000"
+                placeholder={`请按消耗单位填写，如 24000 ${unitUsage || "ml"}`}
                 className="bg-background border-border"
               />
-              <p className="text-[11px] text-muted-foreground/70">门店策略配置中使用的满载基准值，留空表示不设置</p>
+              <p className="text-[11px] text-muted-foreground/70">
+                以<span className="text-primary">消耗单位</span>计（非采购单位），如 24000 ml = 24 L。门店策略配置的满载基准值，留空表示不设置。
+              </p>
             </div>
           </div>
 
