@@ -164,8 +164,9 @@ function InboundManagement() {
         purchaseQty: Number(form.qty),
         unitPrice: Number(form.price),
         batchNo: form.batchNo || null,
-        productionDate: form.prodDate || null,
-        expiryDate: form.expiryDate || null,
+        // 后端字段为 LocalDateTime，需补零点时间且不带时区后缀（"yyyy-MM-ddTHH:mm:ss"）
+        productionDate: form.prodDate ? `${form.prodDate}T00:00:00` : null,
+        expiryDate: form.expiryDate ? `${form.expiryDate}T00:00:00` : null,
       },
       {
         onSuccess: () => {
