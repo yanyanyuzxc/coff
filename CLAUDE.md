@@ -10,7 +10,7 @@
 
 ## 项目概述
 
-**Kakago 咖啡平台总台管理端**（Command Center Web）。原型由 Lovable.dev 生成，当前核心任务：在保持视觉效果不变的前提下，将 Supabase/Mock 数据层全部替换为真实 Spring Boot 后端 REST API。
+**Kakago 咖啡平台总台管理端**（Command Center Web）。原型由 Lovable.dev 生成，Supabase/Mock 数据层已全部迁移到真实 Spring Boot 后端 REST API，当前按新增需求迭代维护（状态见 `progress.md`）。
 
 **技术栈：** React 18 · TypeScript · Vite 5 (SWC) · shadcn/ui · Tailwind CSS 3 · TanStack Query v5 · react-router-dom v6 · axios · Recharts · react-hook-form + zod
 
@@ -29,21 +29,7 @@ bun run test     # 运行全部测试（Vitest）
 
 ## 后端 API 规范
 
-- **接口文档（主）：** `docs/api-docs..yaml`（OpenAPI 3.0，110 个接口，20 个控制器）
-- **接口文档（补充）：** `docs/API/*.yaml`，当 `api-docs..yaml` 中找不到所需接口时，优先查对应模块的 yaml 文件：
-
-| 模块 | 文件 |
-|---|---|
-| Dashboard | `docs/API/api-dashboard.yaml` |
-| 营销中心 | `docs/API/api-marketing.yaml` |
-| 订单中心 | `docs/API/api-orders.yaml` |
-| 财务中心 | `docs/API/api-finance.yaml` |
-| 用户中心 | `docs/API/api-users.yaml` |
-| 供应链总部 | `docs/API/api-supply-hq.yaml` |
-| 门店管理 | `docs/API/api-merchants.yaml` |
-| SKU 共享配置 | `docs/API/api-sku-share-config.yaml` |
-| 供应链 SKU | `docs/API/api-supply-sku.yaml` |
-| 供应链门店 | `docs/API/api-supply-store.yaml` |
+- **接口文档：** `docs/api-docs.yaml`（OpenAPI 3.0，文件较大，按需查询具体接口；可用 `/sync-api-docs` 从后端同步最新版）
 - **后端地址：** `http://localhost:8083`（`VITE_API_BASE_URL`）
 - **认证：** 所有接口需携带 `Authorization: Bearer <token>`
 - **响应格式：** 统一 `ApiResponse<T>` 包装体，请求层解包，hook 直接拿到 `T`
@@ -76,7 +62,7 @@ bun run test     # 运行全部测试（Vitest）
 所有接口调用必须通过 `src/lib/request.ts`（axios 统一实例，自动注入 Bearer Token，自动解包 `ApiResponse<T>`）。
 
 **禁止：**
-- 直接调用 Supabase（`src/integrations/supabase/client.ts` 为遗留代码）
+- 引入 Supabase 等旁路数据源（遗留的 `src/integrations/` 已移除）
 - 在组件或 hook 内使用裸 `fetch()`
 - 手写 `useEffect` + `useState` 管理异步数据
 
@@ -152,7 +138,7 @@ src/
 **迁移现有模块：** 使用 `/migrate-module`
 
 **开发新模块：**
-1. 查 `docs/api-docs.json` 找对应接口；若未找到，再查 `docs/API/<module>.yaml`
+1. 查 `docs/api-docs.yaml` 找对应接口；若未找到，用 `/sync-api-docs` 同步后端最新文档
 2. 创建 `src/hooks/use-<module>.ts`
 3. 创建页面，在 `src/App.tsx` 注册路由
 4. `bun run dev` 视觉验证

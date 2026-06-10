@@ -1,6 +1,6 @@
 # 项目迁移进度
 
-将 Supabase/Mock 数据层迁移到 Spring Boot REST API。接口文档：`docs/api-docs.json`。
+将 Supabase/Mock 数据层迁移到 Spring Boot REST API。接口文档：`docs/api-docs.yaml`。
 
 ## 当前状态
 
