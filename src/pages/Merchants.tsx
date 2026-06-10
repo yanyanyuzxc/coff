@@ -37,9 +37,8 @@ export default function Merchants() {
   const updateStoreStatus = useUpdateStoreStatus();
   const deleteStore = useDeleteStore();
   const { data: applicationsData } = useJoinApplications();
-  const pendingAppCount = (applicationsData?.items ?? []).filter(
-    (a) => a.status === "pending_contact" || a.status === "invited" || a.status === "submitted"
-  ).length;
+  // 批次②：徽标语义 =「需要总台动作的数量」，由后端按 pending_contact/submitted/signed_inactive 口径计算
+  const pendingAppCount = applicationsData?.pending_count ?? 0;
 
   const handleStoreClick = (store: StoreData) => {
     setSelectedStore(store);

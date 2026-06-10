@@ -97,12 +97,21 @@ interface LoginLogListResponse {
 
 // ─── 加盟申请相关类型 ────────────────────────────────────────────────
 
-export type AppStatus = 'pending_contact' | 'invited' | 'submitted' | 'completed' | 'rejected'
+export type AppStatus =
+  | 'pending_contact'
+  | 'invited'
+  | 'submitted'
+  | 'pending_signature'
+  | 'signed_inactive'
+  | 'completed'
+  | 'rejected'
 
 export interface JoinApplication {
   id: string
   phone: string
   status: AppStatus
+  /** 批次②：审核通过时是否触发《开业扶持补充协议》（后端 camelCase 字段） */
+  supplementaryAgreementTriggered: boolean | null
   user_id: string | null
   created_at: string
   updated_at: string
@@ -143,6 +152,48 @@ interface JoinApplicationListResponse {
   pageSize: number
   items: JoinApplication[]
   pending_count: number
+}
+
+// ─── 批次②：签约链类型（review-pass / activate / contracts，后端 camelCase）──
+
+export type ContractSignStatus = 'pending' | 'signed' | 'acknowledged'
+
+export interface ContractItem {
+  docType: string
+  title: string
+  requiresSignature: boolean
+  signStatus: ContractSignStatus
+  templateVersion: string
+  /** 合同正文全文（Markdown），前端模拟 PDF 预览/下载用 */
+  templateContent: string
+  /** 法人手写签名图 URL；acknowledged 行为 null */
+  signatureImageUrl: string | null
+  legalRepName: string | null
+  legalRepIdNoMasked: string | null
+  faceVerifiedAt: string | null
+  signedAt: string | null
+}
+
+export interface ContractListData {
+  applicationId: string
+  merchantId: string
+  storeName: string
+  supplementaryAgreementTriggered: boolean
+  items: ContractItem[]
+}
+
+interface ReviewPassResult {
+  applicationId: string
+  applicationStatus: string
+  supplementaryAgreementTriggered: boolean
+  contractDocTypes: string[]
+}
+
+interface ActivateResult {
+  applicationId: string
+  applicationStatus: string
+  storeId: string
+  storeName: string
 }
 
 // ─── 门店列表 Hook ──────────────────────────────────────────────────
@@ -348,28 +399,52 @@ export function useNotifyLogin() {
   })
 }
 
-// ─── 审批通过 ────────────────────────────────────────────────────────
+// ─── 批次②：通过资料审核（submitted/invited → pending_signature）────────
 
-export function useApproveApplication() {
+export function useReviewPassApplication() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({
       applicationId,
+      supplementaryAgreement,
       reviewNotes,
     }: {
       applicationId: string
+      supplementaryAgreement: boolean
       reviewNotes?: string
     }) =>
-      request.post<{
-        application_id: string
-        application_status: string
-        store_id: string
-        store_name: string
-      }>(`/join-applications/${applicationId}/approve`, { review_notes: reviewNotes }),
+      request.post<ReviewPassResult>(
+        `/join-applications/${applicationId}/review-pass`,
+        { supplementaryAgreement, reviewNotes },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['join-applications'] })
+    },
+  })
+}
+
+// ─── 批次②：激活开店（signed_inactive → completed，开店初始化）──────────
+
+export function useActivateApplication() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ applicationId }: { applicationId: string }) =>
+      request.post<ActivateResult>(`/join-applications/${applicationId}/activate`, {}),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['join-applications'] })
       queryClient.invalidateQueries({ queryKey: ['stores'] })
     },
+  })
+}
+
+// ─── 批次②：已签署合同清单（signed_inactive / completed 可查）───────────
+
+export function useApplicationContracts(applicationId: string | undefined) {
+  return useQuery({
+    queryKey: ['join-applications', applicationId, 'contracts'],
+    queryFn: () =>
+      request.get<ContractListData>(`/join-applications/${applicationId}/contracts`),
+    enabled: !!applicationId,
   })
 }
 

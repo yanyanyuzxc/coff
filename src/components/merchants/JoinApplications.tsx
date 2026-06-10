@@ -12,22 +12,30 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Loader2, Send, Eye, RefreshCw, Store, XCircle } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Loader2, Send, Eye, RefreshCw, Store, XCircle, BellRing, FileText, Rocket, FileCheck2,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   useJoinApplications,
   useJoinApplicationDetail,
   useNotifyLogin,
-  useApproveApplication,
+  useReviewPassApplication,
+  useActivateApplication,
   useRejectApplication,
   type AppStatus,
   type JoinApplication,
 } from "@/hooks/use-stores";
+import { ContractViewDialog } from "@/components/merchants/ContractViewDialog";
 import { ERROR_CODES, isApiError } from "@/lib/request";
 
 const STATUS_MAP: Record<AppStatus, { label: string; color: string }> = {
-  pending_contact: { label: "待开通登录", color: "bg-amber-500/20 text-amber-400 border-amber-500/30" },
-  invited: { label: "已开通登录 / 待商家补资料", color: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
+  pending_contact: { label: "待处理", color: "bg-amber-500/20 text-amber-400 border-amber-500/30" },
+  invited: { label: "已邀请", color: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
   submitted: { label: "待审核", color: "bg-purple-500/20 text-purple-400 border-purple-500/30" },
+  pending_signature: { label: "待签约", color: "bg-orange-500/20 text-orange-400 border-orange-500/30" },
+  signed_inactive: { label: "已签约/待激活", color: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30" },
   completed: { label: "已转正", color: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" },
   rejected: { label: "已拒绝", color: "bg-rose-500/20 text-rose-400 border-rose-500/30" },
 };
@@ -40,13 +48,24 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
   const [reviewAppId, setReviewAppId] = useState<string | null>(null);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  // 批次②：审核弹窗「触发首批开业扶持补充协议」勾选框（默认勾选，可人工取消）
+  const [supplementaryChecked, setSupplementaryChecked] = useState(true);
+  // 批次②：激活开店确认弹窗 / 查看合同弹窗
+  const [activateApp, setActivateApp] = useState<JoinApplication | null>(null);
+  const [contractAppId, setContractAppId] = useState<string | null>(null);
 
   const { data, isLoading, isError } = useJoinApplications();
   const items = data?.items ?? [];
   const { data: reviewDetail, isLoading: detailLoading } = useJoinApplicationDetail(reviewAppId ?? undefined);
   const notifyLogin = useNotifyLogin();
-  const approveApplication = useApproveApplication();
+  const reviewPassApplication = useReviewPassApplication();
+  const activateApplication = useActivateApplication();
   const rejectApplication = useRejectApplication();
+
+  const openReview = (app: JoinApplication) => {
+    setSupplementaryChecked(true);
+    setReviewAppId(app.id);
+  };
 
   const handleNotifyLogin = (app: JoinApplication) => {
     const isResend = app.status === "invited";
@@ -54,8 +73,8 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
       onSuccess: () => {
         toast(
           isResend
-            ? { title: "已重新激活账号", description: `${app.phone} 已可正常登录` }
-            : { title: "已开放登录权限并通知商家", description: `已向 ${app.phone} 发送登录短信` },
+            ? { title: "已重发邀请", description: `${app.phone} 已可正常登录` }
+            : { title: "已发送邀请并开放登录权限", description: `已向 ${app.phone} 发送登录短信` },
         );
       },
       onError: (err: Error) => {
@@ -64,16 +83,51 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
     });
   };
 
-  const handleApprove = (app: JoinApplication) => {
-    approveApplication.mutate(
-      { applicationId: app.id },
+  // 批次②：通过资料审核 → 状态流转待签约，生成合同包并短信通知商家签署
+  const handleReviewPass = (app: JoinApplication) => {
+    reviewPassApplication.mutate(
+      { applicationId: app.id, supplementaryAgreement: supplementaryChecked },
       {
-        onSuccess: (result) => {
-          toast({ title: "审核通过", description: `门店「${result.store_name}」已激活，已自动发送通知短信` });
+        onSuccess: () => {
+          toast({
+            title: "已通过资料审核",
+            description: "状态已流转为待签约，系统已短信通知商家前往签署合同包",
+          });
           setReviewAppId(null);
         },
-        onError: () => {
-          toast({ title: "审核失败", description: "无法完成审核", variant: "destructive" });
+        onError: (err: Error) => {
+          if (isApiError(err) && err.code === ERROR_CODES.JOIN_APPLICATION_INVALID_STATE) {
+            toast({ title: "操作失败", description: "申请状态不允许此操作", variant: "destructive" });
+          } else {
+            toast({ title: "审核失败", description: err.message || "无法完成资料审核", variant: "destructive" });
+          }
+        },
+      },
+    );
+  };
+
+  // 批次②：激活开店 → 已转正，正式创建门店并初始化基础资料
+  const handleConfirmActivate = () => {
+    if (!activateApp) return;
+    activateApplication.mutate(
+      { applicationId: activateApp.id },
+      {
+        onSuccess: (result) => {
+          toast({
+            title: "激活成功",
+            description: `门店「${result.storeName}」已正式开业，基础资料已初始化，已自动发送通知短信`,
+          });
+          setActivateApp(null);
+        },
+        onError: (err: Error) => {
+          if (isApiError(err) && err.code === ERROR_CODES.CONTRACT_NOT_ALL_SIGNED) {
+            toast({ title: "无法激活", description: "合同包尚未全部签署完成", variant: "destructive" });
+          } else if (isApiError(err) && err.code === ERROR_CODES.JOIN_APPLICATION_INVALID_STATE) {
+            toast({ title: "无法激活", description: "申请状态不允许此操作", variant: "destructive" });
+          } else {
+            toast({ title: "激活失败", description: err.message || "无法完成激活开店", variant: "destructive" });
+          }
+          setActivateApp(null);
         },
       },
     );
@@ -104,7 +158,7 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
   const renderActions = (app: JoinApplication) => {
     const isLoading =
       (notifyLogin.isPending && notifyLogin.variables === app.id) ||
-      (approveApplication.isPending && approveApplication.variables?.applicationId === app.id);
+      (activateApplication.isPending && activateApplication.variables?.applicationId === app.id);
 
     switch (app.status) {
       case "pending_contact":
@@ -112,7 +166,7 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
           <Button size="sm" variant="outline" onClick={() => handleNotifyLogin(app)} disabled={isLoading}
             className="border-amber-500/50 text-amber-400 hover:bg-amber-500/10">
             {isLoading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Send className="w-3 h-3 mr-1" />}
-            通知商家登录
+            发送邀请
           </Button>
         );
       case "invited":
@@ -121,9 +175,9 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
             <Button size="sm" variant="outline" onClick={() => handleNotifyLogin(app)} disabled={isLoading}
               className="border-muted text-muted-foreground hover:bg-muted/20">
               {isLoading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <RefreshCw className="w-3 h-3 mr-1" />}
-              重新激活账号
+              重发邀请
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setReviewAppId(app.id)}
+            <Button size="sm" variant="outline" onClick={() => openReview(app)}
               className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10">
               <Eye className="w-3 h-3 mr-1" />
               审核资料
@@ -132,20 +186,57 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
         );
       case "submitted":
         return (
-          <Button size="sm" variant="outline" onClick={() => setReviewAppId(app.id)}
+          <Button size="sm" variant="outline" onClick={() => openReview(app)}
             className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10">
             <Eye className="w-3 h-3 mr-1" />
             审核资料
           </Button>
         );
+      case "pending_signature":
+        // 纯展示：等待商家在电子签约舱完成签署，无任何真实催办动作
+        return (
+          <div className="flex items-center gap-2 justify-end">
+            <span className="text-xs text-muted-foreground">等待商家签署</span>
+            <Button size="sm" variant="outline" disabled
+              className={cn("border-muted text-muted-foreground", "opacity-50 cursor-not-allowed")}>
+              <BellRing className="w-3 h-3 mr-1" />
+              催办签约
+            </Button>
+          </div>
+        );
+      case "signed_inactive":
+        return (
+          <div className="flex items-center gap-2 justify-end">
+            <Button size="sm" variant="ghost" onClick={() => setContractAppId(app.id)}
+              className="text-cyan-400 hover:bg-cyan-500/10 hover:text-cyan-300">
+              <FileText className="w-3 h-3 mr-1" />
+              查看合同
+            </Button>
+            <Button size="sm" onClick={() => setActivateApp(app)} disabled={isLoading}
+              className={cn(
+                "bg-emerald-600 hover:bg-emerald-700 text-white",
+                "shadow-[0_0_12px_rgba(16,185,129,0.35)]",
+              )}>
+              {isLoading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Rocket className="w-3 h-3 mr-1" />}
+              激活开店
+            </Button>
+          </div>
+        );
       case "completed":
         return (
-          <Button size="sm" variant="outline"
-            onClick={() => app.store_id && onNavigateToStore?.(app.store_id)}
-            className="border-emerald-500/50 text-emerald-400 hover:bg-emerald-500/10">
-            <Store className="w-3 h-3 mr-1" />
-            查看门店
-          </Button>
+          <div className="flex items-center gap-2 justify-end">
+            <Button size="sm" variant="ghost" onClick={() => setContractAppId(app.id)}
+              className="text-cyan-400 hover:bg-cyan-500/10 hover:text-cyan-300">
+              <FileText className="w-3 h-3 mr-1" />
+              查看合同
+            </Button>
+            <Button size="sm" variant="outline"
+              onClick={() => app.store_id && onNavigateToStore?.(app.store_id)}
+              className="border-emerald-500/50 text-emerald-400 hover:bg-emerald-500/10">
+              <Store className="w-3 h-3 mr-1" />
+              查看门店
+            </Button>
+          </div>
         );
       default:
         return null;
@@ -293,28 +384,48 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
                 <p className="text-sm text-muted-foreground">暂无照片或资质文件</p>
               )}
 
-              <div className="pt-4 flex gap-3">
-                <Button variant="outline" className="flex-1" onClick={() => setReviewAppId(null)}>
-                  暂不处理
-                </Button>
+              {/* 批次②：首批开业扶持补充协议勾选框 */}
+              <div className="flex items-start gap-3 rounded-md border border-orange-500/30 bg-orange-500/5 p-3">
+                <Checkbox
+                  id="supplementary-agreement"
+                  checked={supplementaryChecked}
+                  onCheckedChange={(checked) => setSupplementaryChecked(checked === true)}
+                  className={cn(
+                    "mt-0.5 border-orange-500/60",
+                    "data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500 data-[state=checked]:text-white",
+                  )}
+                />
+                <div className="space-y-1">
+                  <Label htmlFor="supplementary-agreement" className="text-sm text-foreground cursor-pointer">
+                    触发首批开业扶持补充协议
+                  </Label>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    勾选后《开业扶持补充协议》将自动并入商家端签署合同包，可人工取消勾选。
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-2 flex gap-3">
                 <Button
                   variant="outline"
-                  className="flex-1 border-rose-500/50 text-rose-400 hover:bg-rose-500/10"
+                  className="flex-1 border-border bg-background text-foreground hover:bg-muted/30"
                   onClick={() => { setRejectReason(""); setRejectOpen(true); }}
-                  disabled={approveApplication.isPending || rejectApplication.isPending}
+                  disabled={reviewPassApplication.isPending || rejectApplication.isPending}
                 >
                   <XCircle className="w-4 h-4 mr-1" />
-                  拒绝
+                  拒绝 / 暂不处理
                 </Button>
                 <Button
-                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
-                  onClick={() => handleApprove(reviewDetail)}
-                  disabled={approveApplication.isPending || rejectApplication.isPending}
+                  className="flex-1 bg-orange-500 hover:bg-orange-600 text-white"
+                  onClick={() => handleReviewPass(reviewDetail)}
+                  disabled={reviewPassApplication.isPending || rejectApplication.isPending}
                 >
-                  {approveApplication.isPending ? (
+                  {reviewPassApplication.isPending ? (
                     <Loader2 className="w-4 h-4 animate-spin mr-1" />
-                  ) : null}
-                  通过审核 · 一键开店
+                  ) : (
+                    <FileCheck2 className="w-4 h-4 mr-1" />
+                  )}
+                  通过资料审核
                 </Button>
               </div>
             </div>
@@ -328,7 +439,7 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>拒绝该加盟申请</AlertDialogTitle>
             <AlertDialogDescription>
-              拒绝原因将通过短信发送给申请商家，请如实填写。
+              拒绝原因将通过短信发送给申请商家，请如实填写；若仅暂不处理，点击「取消」返回即可。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-2 py-2">
@@ -354,6 +465,33 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* 批次②：激活开店确认弹窗 */}
+      <AlertDialog open={!!activateApp} onOpenChange={(open) => !open && setActivateApp(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认激活开店？</AlertDialogTitle>
+            <AlertDialogDescription>
+              商家「{activateApp?.store_name || activateApp?.phone}」已完成全部法律文件签署。
+              激活后申请状态将变更为「已转正」，系统将正式创建门店并初始化基础资料（门店库存、店主账号等），同时短信通知商家。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={activateApplication.isPending}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleConfirmActivate(); }}
+              disabled={activateApplication.isPending}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              {activateApplication.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Rocket className="w-4 h-4 mr-1" />}
+              确认激活
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* 批次②：查看合同弹窗（含模拟 PDF 预览/下载） */}
+      <ContractViewDialog applicationId={contractAppId} onClose={() => setContractAppId(null)} />
     </>
   );
 }
