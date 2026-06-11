@@ -7,6 +7,7 @@ import {
   Box,
   Wallet,
   Settings,
+  MessageSquareWarning,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -23,6 +24,7 @@ const menuItems = [
   { path: "/marketing", label: "营销中心", icon: Megaphone },
   { path: "/supply", label: "供应链", icon: Box },
   { path: "/finance", label: "财务", icon: Wallet },
+  { path: "/after-sales/review", label: "售后与客诉", icon: MessageSquareWarning, match: "/after-sales" },
   { path: "/settings", label: "设置", icon: Settings },
 ];
 
@@ -40,7 +42,9 @@ export function CommandSidebar() {
         {/* 导航菜单 */}
         <nav className="flex-1 py-3 px-2 space-y-1">
           {menuItems.map((item) => {
-            const isActive = location.pathname === item.path;
+            const isActive = item.match
+              ? location.pathname.startsWith(item.match)
+              : location.pathname === item.path;
             const Icon = item.icon;
 
             return (
