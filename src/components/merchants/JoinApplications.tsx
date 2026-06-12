@@ -325,7 +325,6 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
               {/* 店主信息 */}
               <SectionTitle title="店主信息" />
               <InfoRow label="店主姓名" value={reviewDetail.owner_name || "—"} />
-              <InfoRow label="店主英文名" value={reviewDetail.owner_name_en || "—"} />
 
               {/* 门店基本信息 */}
               <SectionTitle title="门店基本信息" />

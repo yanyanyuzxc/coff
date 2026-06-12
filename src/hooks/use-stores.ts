@@ -117,7 +117,6 @@ export interface JoinApplication {
   updated_at: string
   // 店主信息
   owner_name: string | null
-  owner_name_en: string | null
   // 门店基本信息
   store_id: string | null
   store_name: string | null
