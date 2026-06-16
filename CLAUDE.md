@@ -4,7 +4,6 @@
 
 **每次开始任何任务前，必须先阅读 `progress.md`，了解当前迁移状态。**
 **任务完成后，判断是否需要更新 `progress.md` 对应模块的状态。**
-**subagent使用model:sonnet**
 
 ---
 
