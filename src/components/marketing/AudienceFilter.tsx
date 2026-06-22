@@ -76,8 +76,8 @@ export function AudienceFilter({ value, onChange }: AudienceFilterProps) {
               className={`flex items-center gap-2 rounded-md border px-3 py-2 cursor-pointer transition-all text-xs
                 ${value.tags.includes(t.key) ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-foreground hover:border-primary/40"}`}
             >
-              <Checkbox checked={value.tags.includes(t.key)} onCheckedChange={() => toggleTag(t.key)} className="h-3.5 w-3.5" />
-              <div>
+              <Checkbox checked={value.tags.includes(t.key)} onCheckedChange={() => toggleTag(t.key)} className="h-3.5 w-3.5 shrink-0" />
+              <div className="min-w-0 truncate">
                 <span className="font-medium">{t.label}</span>
                 <span className="ml-1 text-muted-foreground">{t.desc}</span>
               </div>

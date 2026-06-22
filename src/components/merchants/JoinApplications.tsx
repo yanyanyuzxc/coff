@@ -262,13 +262,14 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
   return (
     <>
       <div className="rounded-lg border border-border/50 overflow-hidden">
+        <div className="overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/30 hover:bg-muted/30">
               <TableHead className="text-muted-foreground font-medium">申请手机号</TableHead>
               <TableHead className="text-muted-foreground font-medium">申请时间</TableHead>
               <TableHead className="text-muted-foreground font-medium">当前进度</TableHead>
-              <TableHead className="text-muted-foreground font-medium text-right">操作</TableHead>
+              <TableHead className="text-muted-foreground font-medium text-right whitespace-nowrap">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -295,13 +296,14 @@ export function JoinApplications({ onNavigateToStore }: JoinApplicationsProps) {
                         {statusInfo.label}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right">{renderActions(app)}</TableCell>
+                    <TableCell className="text-right whitespace-nowrap">{renderActions(app)}</TableCell>
                   </TableRow>
                 );
               })
             )}
           </TableBody>
         </Table>
+        </div>
       </div>
 
       {/* Review Sheet */}

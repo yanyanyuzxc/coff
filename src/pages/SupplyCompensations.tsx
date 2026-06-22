@@ -74,7 +74,7 @@ export default function SupplyCompensations() {
       </div>
 
       <Card className="bg-[#121212] border-[#333]">
-        <CardContent className="p-3 flex items-center gap-3">
+        <CardContent className="p-3 flex flex-wrap items-center gap-3">
           <div className="space-y-1">
             <span className="text-xs text-muted-foreground">门店</span>
             <Select value={merchantFilter} onValueChange={(v) => { setMerchantFilter(v); setPage(1); }}>
@@ -111,8 +111,8 @@ export default function SupplyCompensations() {
 
       <Card className="bg-[#121212] border-[#333]">
         <CardContent className="p-0">
-          <div className="max-h-[calc(100vh-260px)] overflow-y-auto">
-            <table className="w-full text-sm">
+          <div className="max-h-[calc(100vh-260px)] overflow-auto">
+            <table className="w-full min-w-[900px] text-sm">
               <thead className="sticky top-0 bg-[#121212] z-10">
                 <tr className="border-b border-[#333] text-muted-foreground text-xs">
                   <th className="text-left p-3">单号</th>
@@ -160,8 +160,8 @@ function CompensationRow({ comp, storeName }: { comp: Compensation; storeName?: 
       <td className="p-3 font-mono text-xs text-muted-foreground" title={comp.id}>
         {/^[0-9a-f]{8}-/i.test(comp.id) ? comp.id.slice(0, 8) + "…" : comp.id}
       </td>
-      <td className="p-3 text-foreground">{storeName ?? comp.merchantId}</td>
-      <td className="p-3 text-muted-foreground">{comp.materialName ?? comp.materialId}</td>
+      <td className="p-3 text-foreground"><div className="max-w-[180px] truncate" title={storeName ?? comp.merchantId}>{storeName ?? comp.merchantId}</div></td>
+      <td className="p-3 text-muted-foreground"><div className="max-w-[180px] truncate" title={comp.materialName ?? comp.materialId}>{comp.materialName ?? comp.materialId}</div></td>
       <td className="p-3 text-right font-mono font-bold text-red-400">¥{Number(comp.compensationAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
       <td className="p-3 text-center text-xs text-muted-foreground">{reasonLabel}</td>
       <td className="p-3 text-center">

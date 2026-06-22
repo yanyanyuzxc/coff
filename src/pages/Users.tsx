@@ -95,9 +95,9 @@ function ActionZone() {
   }));
 
   return (
-    <div className="grid grid-cols-12 gap-6 h-72 shrink-0">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:h-72 min-h-72 shrink-0">
       {/* 左侧：2x2 人群卡片 */}
-      <div className="col-span-4 grid grid-cols-2 gap-3">
+      <div className="lg:col-span-4 grid grid-cols-2 gap-3">
         {segments.map((seg) => {
           const Icon = SEGMENT_ICONS[seg.id] ?? UsersIcon;
           const color = SEGMENT_COLORS[seg.id] ?? "#6B7280";
@@ -128,7 +128,7 @@ function ActionZone() {
       </div>
 
       {/* 右侧：饼图 + 折线图 */}
-      <div className="col-span-8 grid grid-cols-2 gap-6">
+      <div className="lg:col-span-8 grid grid-cols-2 gap-6">
         {/* 饼图 */}
         <div className="bg-[#121212] border border-[#333] rounded-xl p-4 flex flex-col">
           <h3 className="text-[10px] text-[#6B7280] uppercase tracking-wider mb-2">用户构成</h3>
@@ -237,12 +237,12 @@ function InsightsRow() {
         <h4 className="text-[10px] text-[#6B7280] uppercase tracking-wider mb-3">区域 TOP5</h4>
         <div className="flex-1 flex flex-col space-y-2">
           {regionData.map((item, i) => (
-            <div key={item.name} className="flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[#6B7280] w-4">{i + 1}</span>
-                <span className="text-[#9CA3AF]">{item.name}</span>
+            <div key={item.name} className="flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <span className="font-mono text-[#6B7280] w-4 shrink-0">{i + 1}</span>
+                <span className="text-[#9CA3AF] truncate">{item.name}</span>
               </div>
-              <span className="font-mono font-bold text-white tabular-nums">{item.value}%</span>
+              <span className="font-mono font-bold text-white tabular-nums shrink-0">{item.value}%</span>
             </div>
           ))}
         </div>

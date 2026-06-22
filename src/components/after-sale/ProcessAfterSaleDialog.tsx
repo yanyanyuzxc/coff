@@ -113,7 +113,7 @@ export function ProcessAfterSaleDialog({ ticketId, ticketNo, open, onOpenChange 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl bg-[#121212] border-[#333]">
+      <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto bg-[#121212] border-[#333]">
         <DialogHeader>
           <DialogTitle className="text-foreground">
             客诉处理 · <span className="font-mono text-primary">{ticketNo}</span>
@@ -133,7 +133,7 @@ export function ProcessAfterSaleDialog({ ticketId, ticketNo, open, onOpenChange 
                 setAction(v as ProcessAction);
                 setResponsibility("");
               }}
-              className="flex gap-6"
+              className="flex flex-wrap gap-x-6 gap-y-2"
             >
               {[
                 { v: "reissue", l: "同意并原单补发" },

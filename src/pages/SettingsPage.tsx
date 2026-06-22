@@ -35,14 +35,14 @@ export default function SettingsPage() {
               key={id}
               onClick={() => setActiveNav(id)}
               className={cn(
-                'w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-all duration-150',
+                'w-full min-w-0 flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-all duration-150',
                 activeNav === id
                   ? 'bg-primary/15 text-primary font-medium'
                   : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
               )}
             >
               <Icon className="w-4 h-4 flex-shrink-0" />
-              <span>{label}</span>
+              <span className="truncate">{label}</span>
             </button>
           ))}
         </nav>

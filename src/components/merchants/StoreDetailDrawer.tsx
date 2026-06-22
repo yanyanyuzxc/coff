@@ -97,6 +97,7 @@ function AccountsTab({ storeId }: { storeId: string }) {
       </div>
 
       <div className="border border-border rounded-lg overflow-hidden">
+        <div className="overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/30">
@@ -166,11 +167,13 @@ function AccountsTab({ storeId }: { storeId: string }) {
             )}
           </TableBody>
         </Table>
+        </div>
       </div>
 
       <div className="pt-4 border-t border-border">
         <p className="text-sm font-medium mb-3">登录日志</p>
         <div className="border border-border rounded-lg overflow-hidden">
+          <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30">
@@ -192,9 +195,9 @@ function AccountsTab({ storeId }: { storeId: string }) {
               ) : (
                 logs.map((log, idx) => (
                   <TableRow key={idx}>
-                    <TableCell className="font-mono text-xs">{log.time}</TableCell>
-                    <TableCell className="font-mono text-xs">{log.account}</TableCell>
-                    <TableCell className="font-mono text-xs">{log.ip}</TableCell>
+                    <TableCell className="font-mono text-xs whitespace-nowrap">{log.time}</TableCell>
+                    <TableCell className="font-mono text-xs whitespace-nowrap">{log.account}</TableCell>
+                    <TableCell className="font-mono text-xs whitespace-nowrap">{log.ip}</TableCell>
                     <TableCell>
                       <Badge
                         variant={log.result === "成功" ? "default" : "destructive"}
@@ -208,6 +211,7 @@ function AccountsTab({ storeId }: { storeId: string }) {
               )}
             </TableBody>
           </Table>
+          </div>
         </div>
       </div>
 
@@ -379,7 +383,7 @@ export function StoreDetailDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-[600px] sm:max-w-[600px] bg-card border-border overflow-y-auto">
+      <SheetContent className="w-[600px] max-w-[92vw] sm:max-w-[600px] bg-card border-border overflow-y-auto">
         <SheetHeader className="mb-6">
           <div className="flex items-center gap-3">
             <SheetTitle className="text-xl">{formData.name}</SheetTitle>
@@ -388,7 +392,7 @@ export function StoreDetailDrawer({
         </SheetHeader>
 
         <Tabs defaultValue="basic" className="w-full" onValueChange={handleTabChange}>
-          <TabsList className="grid w-full grid-cols-6 mb-6">
+          <TabsList className="grid w-full grid-cols-6 mb-6 [&>button]:px-1.5 [&>button]:text-[13px] [&>button]:whitespace-nowrap">
             <TabsTrigger value="basic">基础信息</TabsTrigger>
             <TabsTrigger value="details">门店详情</TabsTrigger>
             <TabsTrigger value="orders">订单统计</TabsTrigger>

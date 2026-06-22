@@ -113,7 +113,7 @@ export default function SupplyBOM() {
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          <ScrollArea className="h-[calc(100vh-220px)]">
+          <ScrollArea className="h-[calc(100vh-220px)] min-h-[240px]">
             <div className="px-2 pb-2 space-y-1">
               {activeProducts.length === 0 ? (
                 <p className="text-sm text-muted-foreground px-3 py-4 text-center">暂无上架产品</p>
@@ -182,7 +182,7 @@ export default function SupplyBOM() {
                 <span className="text-xs text-muted-foreground font-medium"></span>
               </div>
 
-              <ScrollArea className="h-[calc(100vh-480px)]">
+              <ScrollArea className="h-[calc(100vh-480px)] min-h-[240px]">
                 <div className="space-y-2">
                   {bomLoading ? (
                     <p className="text-sm text-muted-foreground text-center py-4">加载中...</p>

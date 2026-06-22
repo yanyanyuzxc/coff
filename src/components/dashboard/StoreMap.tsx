@@ -61,16 +61,16 @@ export function StoreMap() {
   return (
     <div className="bg-[#0a0a0a] border border-[#222] rounded-lg p-3 h-full flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2">
-          <MapPin className="w-4 h-4 text-primary" />
-          <span className="text-sm font-medium">门店分布地图</span>
-          <span className="text-xs text-[#666]">
+      <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+        <div className="flex items-center gap-2 min-w-0">
+          <MapPin className="w-4 h-4 text-primary flex-shrink-0" />
+          <span className="text-sm font-medium flex-shrink-0">门店分布地图</span>
+          <span className="text-xs text-[#666] truncate">
             · {cityLabel} ({activeCount}/{visibleStores.length})
           </span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <Select value={selectedCity} onValueChange={setSelectedCity}>
             <SelectTrigger
               className={cn(
@@ -90,7 +90,7 @@ export function StoreMap() {
             </SelectContent>
           </Select>
 
-          <div className="flex items-center gap-3 text-[10px]">
+          <div className="flex items-center gap-3 text-[10px] flex-wrap">
             <div className="flex items-center gap-1">
               <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: "#FF2D2D" }} />
               <span className="text-[#666]">高负载({legendCounts.highLoadCount})</span>

@@ -279,15 +279,15 @@ export default function SupplyAdjust() {
               {logs.slice(0, 10).map((log) => (
                 <div
                   key={log.id}
-                  className="flex items-center justify-between p-3 rounded-lg bg-muted/30"
+                  className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/30"
                 >
-                  <div className="space-y-1">
-                    <p className="font-medium text-foreground">{log.materialName}</p>
-                    <p className="text-sm text-muted-foreground">
+                  <div className="space-y-1 min-w-0">
+                    <p className="font-medium text-foreground truncate">{log.materialName}</p>
+                    <p className="text-sm text-muted-foreground truncate">
                       {log.storeName} · {log.reason}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right shrink-0">
                     <p className={`font-mono font-medium ${log.diff < 0 ? "text-destructive" : "text-green-500"}`}>
                       {log.diff > 0 ? "+" : ""}{log.diff}
                     </p>

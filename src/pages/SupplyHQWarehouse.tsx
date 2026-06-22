@@ -56,8 +56,8 @@ function StockOverview() {
 
   return (
     <div className="space-y-4">
-      <div className="overflow-x-hidden">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[640px]">
           <thead>
             <tr className="border-b border-border/30 text-muted-foreground text-left">
               <th className="py-3 px-3 font-medium">物料名称</th>
@@ -92,7 +92,7 @@ function StockOverview() {
               inventory.map((item) => {
                 return (
                   <tr key={item.id} className="border-b border-border/10 hover:bg-muted/5 transition-colors">
-                    <td className="py-3 px-3 font-medium text-foreground">{item.materialName}</td>
+                    <td className="py-3 px-3 font-medium text-foreground max-w-[220px] truncate" title={item.materialName}>{item.materialName}</td>
                     <td className="py-3 px-3 text-muted-foreground">{item.unitUsage}</td>
                     <td className="py-3 px-3 text-right font-mono text-foreground">
                       {item.currentQty.toLocaleString()}
@@ -271,8 +271,8 @@ function InboundManagement() {
         </Dialog>
       </div>
 
-      <div className="overflow-x-hidden overflow-y-auto max-h-[calc(100vh-320px)]">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-320px)]">
+        <table className="w-full text-sm min-w-[800px]">
           <thead>
             <tr className="border-b border-border/30 text-muted-foreground text-left">
               <th className="py-3 px-3 font-medium">时间</th>
@@ -292,11 +292,11 @@ function InboundManagement() {
             ) : (
               records.map((r) => (
                 <tr key={r.id} className="border-b border-border/10 hover:bg-muted/5">
-                  <td className="py-3 px-3 text-muted-foreground text-xs">{new Date(r.createdAt).toLocaleString("zh-CN")}</td>
-                  <td className="py-3 px-3 text-foreground">{r.supplier}</td>
-                  <td className="py-3 px-3 text-foreground">{r.materialName}</td>
-                  <td className="py-3 px-3 text-right font-mono">{r.purchaseQty} {r.unitPurchase}</td>
-                  <td className="py-3 px-3 text-right font-mono">¥{(r.unitPrice ?? 0).toFixed(2)}/{r.unitPurchase}</td>
+                  <td className="py-3 px-3 text-muted-foreground text-xs whitespace-nowrap">{new Date(r.createdAt).toLocaleString("zh-CN")}</td>
+                  <td className="py-3 px-3 text-foreground max-w-[160px] truncate" title={r.supplier}>{r.supplier}</td>
+                  <td className="py-3 px-3 text-foreground max-w-[160px] truncate" title={r.materialName}>{r.materialName}</td>
+                  <td className="py-3 px-3 text-right font-mono whitespace-nowrap">{r.purchaseQty} {r.unitPurchase}</td>
+                  <td className="py-3 px-3 text-right font-mono whitespace-nowrap">¥{(r.unitPrice ?? 0).toFixed(2)}/{r.unitPurchase}</td>
                   <td className="py-3 px-3 text-right font-mono text-primary">¥{(r.totalCost ?? 0).toFixed(2)}</td>
                   <td className="py-3 px-3 text-muted-foreground text-xs">{r.batchNo || "-"}</td>
                 </tr>
@@ -491,8 +491,8 @@ function DirectLedger() {
 
   return (
     <div className="space-y-4">
-      <div className="overflow-x-hidden overflow-y-auto max-h-[calc(100vh-280px)]">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-280px)]">
+        <table className="w-full text-sm min-w-[760px]">
           <thead>
             <tr className="border-b border-border/30 text-muted-foreground text-left">
               <th className="py-3 px-3 font-medium">指令日期</th>
@@ -512,10 +512,10 @@ function DirectLedger() {
               records.map((r) => (
                 <tr key={r.id} className="border-b border-border/10 hover:bg-muted/5">
                   <td className="py-3 px-3 text-muted-foreground text-xs">{r.instructionDate?.slice(0, 10)}</td>
-                  <td className="py-3 px-3 text-foreground">{r.supplier}</td>
-                  <td className="py-3 px-3 text-foreground">{r.storeName}</td>
-                  <td className="py-3 px-3 text-foreground">{r.materialName}</td>
-                  <td className="py-3 px-3 text-right font-mono">{r.orderQty} {r.unitPurchase}</td>
+                  <td className="py-3 px-3 text-foreground max-w-[160px] truncate" title={r.supplier}>{r.supplier}</td>
+                  <td className="py-3 px-3 text-foreground max-w-[160px] truncate" title={r.storeName}>{r.storeName}</td>
+                  <td className="py-3 px-3 text-foreground max-w-[160px] truncate" title={r.materialName}>{r.materialName}</td>
+                  <td className="py-3 px-3 text-right font-mono whitespace-nowrap">{r.orderQty} {r.unitPurchase}</td>
                   <td className="py-3 px-3">
                     <Badge variant={r.status === "confirmed" ? "secondary" : r.status === "ordered" ? "outline" : "default"}>
                       {(() => {

@@ -56,7 +56,7 @@ export function CouponTemplates() {
   return (
     <div className="space-y-4">
       {/* 统计 KPI 行 */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="rounded-lg border border-border bg-card p-3">
           <div className="flex items-center gap-1.5 text-muted-foreground text-xs mb-1.5">
             <Ticket className="w-3.5 h-3.5" />
@@ -135,7 +135,7 @@ export function CouponTemplates() {
           <TableBody>
             {coupons.map((c) => (
               <TableRow key={c.id} className="border-border">
-                <TableCell className="font-medium">{c.name}</TableCell>
+                <TableCell className="font-medium max-w-[180px] truncate" title={c.name}>{c.name}</TableCell>
                 <TableCell>
                   <Badge
                     variant="outline"

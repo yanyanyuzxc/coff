@@ -133,7 +133,7 @@ export function CouponDrawer({ open, onOpenChange, editing }: CouponDrawerProps)
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-[480px] sm:max-w-[480px] bg-card border-border p-0 flex flex-col">
+      <SheetContent className="w-full max-w-[480px] sm:max-w-[480px] bg-card border-border p-0 flex flex-col">
         <SheetHeader className="px-6 pt-6 pb-4">
           <SheetTitle className="text-foreground">{editing ? "编辑券模板" : "新建券模板"}</SheetTitle>
         </SheetHeader>

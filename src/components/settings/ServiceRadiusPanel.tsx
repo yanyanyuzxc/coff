@@ -53,7 +53,7 @@ export function ServiceRadiusPanel() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 h-full overflow-auto">
       {/* 面板头 */}
       <div>
         <h2 className="text-sm font-semibold text-foreground">服务距离设置</h2>

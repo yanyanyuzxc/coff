@@ -51,9 +51,9 @@ export function UserDataTable() {
         <div className="flex items-center gap-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B7280]" />
-            <Input 
-              placeholder="搜索用户ID/手机号" 
-              className="pl-9 h-9 w-56 text-sm bg-[#0A0A0A] border-[#2A2A2E] text-white placeholder:text-[#6B7280]"
+            <Input
+              placeholder="搜索用户ID/手机号"
+              className="pl-9 h-9 w-40 md:w-56 min-w-0 text-sm bg-[#0A0A0A] border-[#2A2A2E] text-white placeholder:text-[#6B7280]"
             />
           </div>
           <Button variant="outline" size="sm" className="h-9 gap-2 bg-transparent border-[#2A2A2E] text-[#9CA3AF] hover:bg-[#1F1F23] hover:text-white">
@@ -85,10 +85,10 @@ export function UserDataTable() {
                 key={user.id} 
                 className="border-[#2A2A2E] hover:bg-[#1A1A1A] transition-colors cursor-pointer h-12"
               >
-                <TableCell className="font-mono text-sm text-white">{user.id}</TableCell>
-                <TableCell className="font-mono text-sm text-[#9CA3AF]">{user.phone}</TableCell>
-                <TableCell className="font-mono text-sm text-[#6B7280]">{user.registeredAt}</TableCell>
-                <TableCell className="font-mono text-sm text-[#9CA3AF]">{user.lastConsumeAt}</TableCell>
+                <TableCell className="font-mono text-sm text-white whitespace-nowrap">{user.id}</TableCell>
+                <TableCell className="font-mono text-sm text-[#9CA3AF] whitespace-nowrap">{user.phone}</TableCell>
+                <TableCell className="font-mono text-sm text-[#6B7280] whitespace-nowrap">{user.registeredAt}</TableCell>
+                <TableCell className="font-mono text-sm text-[#9CA3AF] whitespace-nowrap">{user.lastConsumeAt}</TableCell>
                 <TableCell className="font-mono text-sm text-white text-center font-bold">{user.totalOrders}</TableCell>
                 <TableCell className="text-center">
                   <Badge 

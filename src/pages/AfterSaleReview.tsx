@@ -153,7 +153,11 @@ export default function AfterSaleReview() {
                           {it.orderNumber}
                         </button>
                       </td>
-                      <td className="p-3 text-foreground">{it.merchantName}</td>
+                      <td className="p-3 text-foreground">
+                        <div className="max-w-[160px] truncate" title={it.merchantName}>
+                          {it.merchantName}
+                        </div>
+                      </td>
                       <td className="p-3">
                         <div className="flex items-center gap-2">
                           <span className="font-mono text-foreground">{it.userPhone}</span>
@@ -161,7 +165,11 @@ export default function AfterSaleReview() {
                         </div>
                       </td>
                       <td className="p-3">
-                        <Badge variant="outline" className="border-primary/40 bg-primary/10 text-xs text-primary">
+                        <Badge
+                          variant="outline"
+                          className="block max-w-[140px] truncate border-primary/40 bg-primary/10 text-xs text-primary"
+                          title={it.reasonLabel}
+                        >
                           {it.reasonLabel}
                         </Badge>
                       </td>
@@ -173,7 +181,9 @@ export default function AfterSaleReview() {
                         ))}
                       </td>
                       <td className="p-3">
-                        <EvidenceImages images={it.evidenceImages} variant="grid" size={40} />
+                        <div className="max-w-[180px]">
+                          <EvidenceImages images={it.evidenceImages} variant="grid" size={40} />
+                        </div>
                       </td>
                       <td className="p-3 text-center">
                         <Badge variant="outline" className={STATUS_CLS[it.status] + " text-xs"}>

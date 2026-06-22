@@ -102,7 +102,7 @@ export function FundConfigPanel() {
   }
 
   return (
-    <div className="flex flex-col gap-6 overflow-auto">
+    <div className="flex flex-col gap-6 h-full overflow-auto">
       <div>
         <h2 className="text-sm font-semibold text-foreground">资金分账配置</h2>
         <p className="text-xs text-muted-foreground mt-0.5">

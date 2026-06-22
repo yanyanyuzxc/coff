@@ -11,8 +11,8 @@ export function CommandLayout({ children }: CommandLayoutProps) {
       <CommandSidebar />
       
       {/* 主内容区域 - 极简侧边栏仅占 56px */}
-      <div className="ml-14 h-screen overflow-hidden">
-        <main className="h-full p-4">
+      <div className="ml-14 h-screen overflow-y-auto">
+        <main className="h-full min-h-[640px] p-4">
           {children}
         </main>
       </div>

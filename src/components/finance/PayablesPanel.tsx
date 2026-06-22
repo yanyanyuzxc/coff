@@ -45,7 +45,7 @@ function PayableItem({ icon, label, value, percentage }: PayableItemProps) {
           ) : (
             labelNode
           )}
-          <span className="font-mono text-xs font-bold text-destructive tabular-nums">
+          <span className="font-mono text-xs font-bold text-destructive tabular-nums shrink-0 ml-1">
             {formatValue(value)}
           </span>
         </div>
@@ -105,9 +105,9 @@ export function PayablesPanel() {
       </div>
 
       {/* 应付款项列表 */}
-      <div className="flex-1 grid grid-cols-5 gap-2">
+      <div className="flex-1 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
         {loading ? (
-          <div className="col-span-5 flex items-center justify-center text-muted-foreground text-sm">
+          <div className="col-span-2 md:col-span-3 lg:col-span-5 flex items-center justify-center text-muted-foreground text-sm">
             加载中...
           </div>
         ) : (

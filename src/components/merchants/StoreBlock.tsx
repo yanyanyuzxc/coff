@@ -43,7 +43,7 @@ export function StoreBlock({ store, isAddButton, onClick }: StoreBlockProps) {
       <div className={cn("absolute top-3 right-3 w-2.5 h-2.5 rounded-full", statusColor[store.status] ?? "bg-gray-500")} />
 
       {/* 门店名称 */}
-      <span className="text-sm font-bold text-foreground text-center leading-tight">
+      <span className="text-sm font-bold text-foreground text-center leading-tight line-clamp-2 break-words">
         {store.name}
       </span>
     </button>

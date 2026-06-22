@@ -91,8 +91,8 @@ export function MarketingAnalytics() {
                   const negativeRoi = roi < 0;
                   return (
                     <TableRow key={c.campaignId} className="border-border">
-                      <TableCell className="font-medium">{c.campaignName}</TableCell>
-                      <TableCell>{c.couponName}</TableCell>
+                      <TableCell className="font-medium max-w-[160px] truncate" title={c.campaignName}>{c.campaignName}</TableCell>
+                      <TableCell className="max-w-[140px] truncate" title={c.couponName}>{c.couponName}</TableCell>
                       <TableCell className="numeric">{c.sent}</TableCell>
                       <TableCell className="numeric">{c.claimed}</TableCell>
                       <TableCell className="numeric">{c.used}</TableCell>
@@ -139,7 +139,7 @@ export function MarketingAnalytics() {
                   const lowRedemption = c.redemptionRate < 10 && c.totalIssued > 0;
                   return (
                     <TableRow key={c.couponId} className="border-border">
-                      <TableCell className="font-medium">{c.couponName}</TableCell>
+                      <TableCell className="font-medium max-w-[180px] truncate" title={c.couponName}>{c.couponName}</TableCell>
                       <TableCell>{typeLabels[c.type] ?? c.type}</TableCell>
                       <TableCell className="numeric">{c.totalIssued}</TableCell>
                       <TableCell className="numeric">{c.usedCount}</TableCell>

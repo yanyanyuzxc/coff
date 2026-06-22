@@ -27,7 +27,7 @@ export function DeadlineDialog({ open, onOpenChange, onConfirm, loading }: Deadl
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="bg-card border-border max-w-sm">
+      <DialogContent className="bg-card border-border max-w-sm max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>填写最晚到货时间</DialogTitle>
         </DialogHeader>

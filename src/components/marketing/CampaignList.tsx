@@ -129,14 +129,14 @@ export function CampaignList() {
               const isEnded = c.status === "completed" || c.status === "ended";
               return (
                 <TableRow key={c.id} className="border-border">
-                  <TableCell className="font-medium">{c.name}</TableCell>
+                  <TableCell className="font-medium max-w-[160px] truncate" title={c.name}>{c.name}</TableCell>
                   <TableCell>
                     <Badge variant="outline" className="text-[10px] font-normal">
                       {triggerLabels[c.triggerType] ?? c.triggerType ?? "立即发放"}
                     </Badge>
                   </TableCell>
                   <TableCell>{segmentLabels[c.targetSegment] ?? c.targetSegment}</TableCell>
-                  <TableCell>{c.couponName ?? "-"}</TableCell>
+                  <TableCell className="max-w-[160px] truncate" title={c.couponName ?? "-"}>{c.couponName ?? "-"}</TableCell>
                   <TableCell className="numeric">{c.sentCount}/{c.targetCount}</TableCell>
                   <TableCell className="numeric">{c.usedCount}</TableCell>
                   <TableCell>

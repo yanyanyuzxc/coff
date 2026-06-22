@@ -64,21 +64,21 @@ export default function Finance() {
       {activeTab === "overview" ? (
         <>
           {/* 中间行: 资金流向(窄) + 经营趋势(宽60%) */}
-          <div className="flex gap-2 flex-1 min-h-0">
-            <div className="w-[40%] h-full">
+          <div className="flex flex-col md:flex-row gap-2 flex-1 min-h-0">
+            <div className="w-full md:w-[40%] min-w-0 h-full">
               <FundFlowPanel />
             </div>
-            <div className="w-[60%] h-full">
+            <div className="w-full md:w-[60%] min-w-0 h-full">
               <OperationTrendChart />
             </div>
           </div>
 
           {/* 底部行: 沉淀资金(20%) + 应付款项(80%) */}
-          <div className="h-[160px] flex-shrink-0 flex gap-2">
-            <div className="w-[20%]">
+          <div className="min-h-[160px] flex-shrink-0 flex flex-col md:flex-row gap-2">
+            <div className="w-full md:w-[20%] md:min-w-[180px]">
               <FundPoolPanel />
             </div>
-            <div className="w-[80%]">
+            <div className="w-full md:w-[80%] min-w-0">
               <PayablesPanel />
             </div>
           </div>

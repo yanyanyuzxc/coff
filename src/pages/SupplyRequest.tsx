@@ -86,7 +86,7 @@ export default function SupplyRequest() {
   };
 
   return (
-    <div className="h-full space-y-4">
+    <div className="min-h-full space-y-4 pb-4">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -133,14 +133,14 @@ export default function SupplyRequest() {
                       key={material.id}
                       className="flex items-center justify-between py-3 first:pt-0 last:pb-0"
                     >
-                      <div className="flex-1">
-                        <p className="font-medium text-foreground">{material.name}</p>
-                        <p className="text-xs text-muted-foreground">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-foreground truncate">{material.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">
                           规格: 1{material.unitPurchase} = {material.conversionRate}
                           {material.unitUsage}
                         </p>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 shrink-0">
                         <Button
                           variant="outline"
                           size="icon"
@@ -175,7 +175,7 @@ export default function SupplyRequest() {
       </div>
 
       {/* Submit Button */}
-      <div className="sticky bottom-4 pt-4">
+      <div className="sticky bottom-0 z-10 -mx-4 px-4 pt-4 pb-4 bg-background">
         <Button
           onClick={handleSubmit}
           disabled={cart.length === 0 || !selectedStoreId || createRequestMutation.isPending}

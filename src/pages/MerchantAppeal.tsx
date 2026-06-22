@@ -129,12 +129,12 @@ function AppealBoardCard({ penalty }: { penalty: AppealPenalty }) {
     <Card className="bg-[#121212] border-[#333]">
       <CardContent className="p-0">
         {/* 卡头 */}
-        <div className="flex items-center justify-between border-b border-[#333] px-5 py-3">
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-sm font-bold text-foreground">{penalty.orderNumber}</span>
-            <span className="text-sm text-muted-foreground">{penalty.merchantName}</span>
+        <div className="flex items-center justify-between gap-2 border-b border-[#333] px-5 py-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="shrink-0 font-mono text-sm font-bold text-foreground">{penalty.orderNumber}</span>
+            <span className="truncate text-sm text-muted-foreground">{penalty.merchantName}</span>
           </div>
-          <Badge variant="outline" className={statusCls + " text-xs"}>
+          <Badge variant="outline" className={statusCls + " shrink-0 text-xs"}>
             {penalty.appealStatusLabel}
           </Badge>
         </div>

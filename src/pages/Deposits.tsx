@@ -162,9 +162,9 @@ export default function Deposits() {
                 ) : deposit ? (
                   <div className="space-y-4">
                     <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h2 className="text-sm font-semibold text-foreground">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-sm font-semibold text-foreground truncate max-w-full" title={selectedStore?.name ?? selectedId}>
                             {selectedStore?.name ?? selectedId}
                           </h2>
                           <Badge
@@ -200,7 +200,7 @@ export default function Deposits() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-4 gap-3">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                       <MetricCell
                         label="当前余额"
                         value={`¥${deposit.balance.toFixed(2)}`}
@@ -359,14 +359,15 @@ function MetricCell({
   negative?: boolean
 }) {
   return (
-    <div className="rounded-md border border-border bg-background px-3 py-2.5">
-      <div className="text-[11px] text-muted-foreground mb-1">{label}</div>
+    <div className="rounded-md border border-border bg-background px-3 py-2.5 min-w-0">
+      <div className="text-[11px] text-muted-foreground mb-1 truncate">{label}</div>
       <div
         className={cn(
-          'font-mono tabular-nums',
-          emphasize ? 'text-xl font-semibold' : 'text-base',
+          'font-mono tabular-nums truncate',
+          emphasize ? 'text-lg sm:text-xl font-semibold' : 'text-base',
           negative ? 'text-destructive' : emphasize ? 'text-primary' : 'text-foreground',
         )}
+        title={value}
       >
         {value}
       </div>

@@ -43,14 +43,14 @@ export default function SupplyDashboard() {
   return (
     <div className="h-full space-y-4">
       {/* Header Stats Bar */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-y-2">
         <div className="flex items-center gap-3">
           <Activity className="w-6 h-6 text-primary" />
           <h1 className="text-2xl font-bold text-foreground">全城产能监控</h1>
         </div>
 
         {/* Clickable Filter Stats */}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant={statusFilter === "meltdown" ? "destructive" : "ghost"}
             size="sm"
@@ -69,7 +69,7 @@ export default function SupplyDashboard() {
             <span className="w-2 h-2 rounded-full bg-yellow-500" />
             备货门店: {warningCount} 家
           </Button>
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted/50">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted/50 shrink-0 whitespace-nowrap">
             <TrendingUp className="w-4 h-4 text-muted-foreground" />
             <span className="text-sm text-muted-foreground">全网平均周转:</span>
             <span className="font-mono font-bold text-foreground">{avgDoS.toFixed(1)} 天</span>

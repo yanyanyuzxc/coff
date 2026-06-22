@@ -263,8 +263,8 @@ export default function SupplySKU() {
             <MaterialDialog />
           </div>
 
-          <div className="rounded-lg border border-border bg-card overflow-hidden overflow-x-hidden max-h-[calc(100vh-250px)] overflow-y-auto relative">
-            <table className="w-full caption-bottom text-sm table-fixed">
+          <div className="rounded-lg border border-border bg-card overflow-x-auto max-h-[calc(100vh-250px)] overflow-y-auto relative">
+            <table className="w-full caption-bottom text-sm table-fixed min-w-[920px]">
               <thead className="sticky top-0 z-10 bg-card border-b border-border">
                  <tr className="border-border">
                   <th className="h-11 px-3 text-left align-middle font-medium text-muted-foreground w-[9%]">一级分类</th>
@@ -272,7 +272,7 @@ export default function SupplySKU() {
                   <th className="h-11 px-3 text-left align-middle font-medium text-muted-foreground w-[14%]">物料名称</th>
                   <th className="h-11 px-3 text-center align-middle font-medium text-muted-foreground w-[7%]">采购规格</th>
                   <th className="h-11 px-3 text-center align-middle font-medium text-muted-foreground w-[7%]">消耗规格</th>
-                  <th className="h-11 px-3 text-center align-middle font-medium text-muted-foreground w-[16%]">换算率</th>
+                  <th className="h-11 px-3 text-center align-middle font-medium text-muted-foreground w-[15%]">换算率</th>
                   <th className="h-11 px-3 text-center align-middle font-medium text-muted-foreground w-[7%]">供货模式</th>
                   <th className="h-11 px-3 text-left align-middle font-medium text-muted-foreground w-[9%]">供应商</th>
                   <th className="h-11 px-3 text-right align-middle font-medium text-muted-foreground w-[13%]">
@@ -321,10 +321,15 @@ export default function SupplySKU() {
                         <td className="px-3 py-2 text-center text-muted-foreground">{material.unitPurchase}</td>
                         <td className="px-3 py-2 text-center text-muted-foreground">{material.unitUsage}</td>
                         <td className="px-3 py-2 text-center">
-                          <span className="font-mono text-primary font-semibold">{material.conversionRate}</span>
-                          <span className="text-xs text-muted-foreground ml-1 break-words">
-                            (1{material.unitPurchase}={material.conversionRate}{material.unitUsage})
-                          </span>
+                          <div
+                            className="flex items-center justify-center gap-1 min-w-0"
+                            title={`1${material.unitPurchase}=${material.conversionRate}${material.unitUsage}`}
+                          >
+                            <span className="font-mono text-primary font-semibold shrink-0">{material.conversionRate}</span>
+                            <span className="text-xs text-muted-foreground truncate">
+                              (1{material.unitPurchase}={material.conversionRate}{material.unitUsage})
+                            </span>
+                          </div>
                         </td>
                         <td className="px-3 py-2 text-center">
                           <Badge variant={isDirect ? 'secondary' : 'outline'} className="text-[10px]">

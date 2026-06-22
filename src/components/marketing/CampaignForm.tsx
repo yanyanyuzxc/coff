@@ -122,7 +122,7 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-[520px] sm:max-w-[520px] bg-card border-border p-0 flex flex-col">
+      <SheetContent className="w-full max-w-[520px] sm:max-w-[520px] bg-card border-border p-0 flex flex-col">
         <SheetHeader className="px-6 pt-6 pb-4">
           <SheetTitle className="text-foreground">{editing ? "编辑活动" : "创建营销活动"}</SheetTitle>
         </SheetHeader>
@@ -145,7 +145,7 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
                       <SelectGroup>
                         <SelectLabel className="text-[10px] text-muted-foreground">商品券</SelectLabel>
                         {productCoupons.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                          <SelectItem key={c.id} value={c.id} className="max-w-[440px] truncate">{c.name}</SelectItem>
                         ))}
                       </SelectGroup>
                     )}
@@ -153,7 +153,7 @@ export function CampaignForm({ open, onOpenChange, editing }: CampaignFormProps)
                       <SelectGroup>
                         <SelectLabel className="text-[10px] text-muted-foreground">配送券</SelectLabel>
                         {deliveryCoupons.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                          <SelectItem key={c.id} value={c.id} className="max-w-[440px] truncate">{c.name}</SelectItem>
                         ))}
                       </SelectGroup>
                     )}

@@ -66,7 +66,7 @@ export function CouponDialog({ open, onOpenChange, segment }: CouponDialogProps)
           </DialogTitle>
         </DialogHeader>
 
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 max-h-[60vh] overflow-y-auto">
           {/* 统计信息 */}
           <div className="flex items-center justify-between p-3 rounded-lg bg-[#1A1A1A] border border-[#2A2A2E]">
             <span className="text-xs text-[#9CA3AF]">目标用户</span>

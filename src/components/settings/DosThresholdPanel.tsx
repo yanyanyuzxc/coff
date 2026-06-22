@@ -56,7 +56,7 @@ export function DosThresholdPanel() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 h-full overflow-auto">
       <div>
         <h2 className="text-sm font-semibold text-foreground">DoS 阈值设置</h2>
         <p className="text-xs text-muted-foreground mt-0.5">

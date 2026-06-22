@@ -162,7 +162,7 @@ export function SettlementStream() {
       </div>
 
       {/* 汇总统计 */}
-      <div className="flex items-center gap-6 mb-3 py-2 px-3 bg-[#121212] rounded border border-[#333] flex-shrink-0">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mb-3 py-2 px-3 bg-[#121212] rounded border border-[#333] flex-shrink-0">
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">门店</span>
           <span className="font-mono text-sm font-bold text-white tabular-nums">{summary.totalStores}家</span>
@@ -189,44 +189,49 @@ export function SettlementStream() {
         </div>
       </div>
 
-      {/* 表头 */}
-      <div className="grid grid-cols-[24px_1fr_50px_90px_50px_70px_70px_70px_70px_100px] gap-2 px-2 py-1.5 text-xs text-muted-foreground border-b border-[#333] flex-shrink-0">
-        <span></span>
-        <span>门店</span>
-        <span className="text-right">订单数</span>
-        <span className="text-right">订单总额</span>
-        <span className="text-right">券核销</span>
-        <span className="text-right">券成本</span>
-        <span className="text-right" title="该期合并的赔偿单总额">赔偿</span>
-        <span className="text-right" title="该期物料/BOM 成本">物料成本</span>
-        <span className="text-right">应结金额</span>
-        <span className="text-center">状态</span>
-      </div>
+      {/* 横向滚动容器：表头与列表共用，窄屏出现横向滚动而非压缩裁切 */}
+      <div className="flex-1 min-h-0 flex flex-col overflow-x-auto">
+        <div className="min-w-[760px] flex-1 min-h-0 flex flex-col">
+          {/* 表头 */}
+          <div className="grid grid-cols-[24px_1fr_50px_90px_50px_70px_70px_70px_70px_100px] gap-2 px-2 py-1.5 text-xs text-muted-foreground border-b border-[#333] flex-shrink-0">
+            <span></span>
+            <span>门店</span>
+            <span className="text-right">订单数</span>
+            <span className="text-right">订单总额</span>
+            <span className="text-right">券核销</span>
+            <span className="text-right">券成本</span>
+            <span className="text-right" title="该期合并的赔偿单总额">赔偿</span>
+            <span className="text-right" title="该期物料/BOM 成本">物料成本</span>
+            <span className="text-right">应结金额</span>
+            <span className="text-center">状态</span>
+          </div>
 
-      {/* 结算列表 */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto">
-        {loading ? (
-          <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
-            加载中...
+          {/* 结算列表 */}
+          <div ref={scrollRef} className="flex-1 overflow-y-auto">
+            {loading ? (
+              <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
+                加载中...
+              </div>
+            ) : settlements.length === 0 ? (
+              <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
+                暂无结算数据
+              </div>
+            ) : (
+              settlements.map((settlement, index) => (
+                <SettlementRow
+                  key={settlement.id}
+                  settlement={settlement}
+                  expanded={expandedId === settlement.id}
+                  onToggle={() => setExpandedId(expandedId === settlement.id ? null : settlement.id)}
+                  confirmingId={confirmingId}
+                  onConfirm={handleConfirmSettlement}
+                  formatCurrency={formatCurrency}
+                  highlight={index === 0}
+                />
+              ))
+            )}
           </div>
-        ) : settlements.length === 0 ? (
-          <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
-            暂无结算数据
-          </div>
-        ) : (
-          settlements.map((settlement, index) => (
-            <SettlementRow
-              key={settlement.id}
-              settlement={settlement}
-              expanded={expandedId === settlement.id}
-              onToggle={() => setExpandedId(expandedId === settlement.id ? null : settlement.id)}
-              confirmingId={confirmingId}
-              onConfirm={handleConfirmSettlement}
-              formatCurrency={formatCurrency}
-              highlight={index === 0}
-            />
-          ))
-        )}
+        </div>
       </div>
 
       {/* 底部状态 */}
@@ -321,6 +326,7 @@ function SettlementRow({
           {compensations.length === 0 ? (
             <p className="text-xs text-muted-foreground/60 italic">该结算单未合并任何赔偿记录</p>
           ) : (
+            <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="text-muted-foreground">
                 <tr className="border-b border-[#222]">
@@ -337,8 +343,8 @@ function SettlementRow({
                     <td className="py-1.5 font-mono text-muted-foreground" title={c.id}>
                       {/^[0-9a-f]{8}-/i.test(c.id) ? c.id.slice(0, 8) + "…" : c.id}
                     </td>
-                    <td className="py-1.5 text-foreground">{c.materialName ?? c.materialId}</td>
-                    <td className="py-1.5 text-muted-foreground">{c.reason}</td>
+                    <td className="py-1.5 text-foreground truncate max-w-[160px]" title={c.materialName ?? c.materialId}>{c.materialName ?? c.materialId}</td>
+                    <td className="py-1.5 text-muted-foreground truncate max-w-[160px]" title={c.reason}>{c.reason}</td>
                     <td className="py-1.5 text-right font-mono text-red-400">
                       ¥{Number(c.compensationAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                     </td>
@@ -347,6 +353,7 @@ function SettlementRow({
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}

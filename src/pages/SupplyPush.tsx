@@ -94,7 +94,7 @@ export default function SupplyPush() {
   }
 
   return (
-    <div className="h-full space-y-6">
+    <div className="min-h-full space-y-6 pb-4">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -123,7 +123,7 @@ export default function SupplyPush() {
       </div>
 
       {/* Summary */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <Card className="bg-[#1A1A1A] border-[#333333]">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground">待配送门店</CardTitle>
@@ -167,15 +167,15 @@ export default function SupplyPush() {
           stores.map((store) => (
             <Card key={store.storeId} className="bg-[#121212] border-[#333333]">
               <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Package className="w-5 h-5 text-primary" />
-                    <CardTitle className="text-lg">{store.storeName}</CardTitle>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Package className="w-5 h-5 text-primary shrink-0" />
+                    <CardTitle className="text-lg truncate">{store.storeName}</CardTitle>
                     {store.urgent && (
-                      <Badge variant="destructive" className="text-xs">紧急</Badge>
+                      <Badge variant="destructive" className="text-xs shrink-0">紧急</Badge>
                     )}
                   </div>
-                  <span className="text-sm text-muted-foreground">{store.storeAddress}</span>
+                  <span className="text-sm text-muted-foreground truncate max-w-[40%]">{store.storeAddress}</span>
                 </div>
               </CardHeader>
               <CardContent>

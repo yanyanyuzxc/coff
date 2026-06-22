@@ -23,7 +23,7 @@ function KPICard({ title, value, subValue, trend, icon: Icon }: KPICardProps) {
         <span className="text-[10px] text-[#9CA3AF] truncate">{title}</span>
         <Icon className="w-3 h-3 text-[#9CA3AF] flex-shrink-0" />
       </div>
-      <div className="font-mono text-lg font-extrabold text-white tabular-nums leading-tight">
+      <div className="font-mono text-lg font-extrabold text-white tabular-nums leading-tight truncate">
         {value}
       </div>
       {(subValue || trend !== undefined) && (
@@ -79,9 +79,9 @@ function MerchantCard({ activeCount, totalCount }: { activeCount: number; totalC
         <span className="text-[10px] text-[#9CA3AF]">营业商户</span>
         <Store className="w-3 h-3 text-[#9CA3AF]" />
       </div>
-      <div className="flex items-baseline gap-0.5">
-        <span className="font-mono text-lg font-extrabold text-white tabular-nums">{displayActive}</span>
-        <span className="font-mono text-sm text-[#9CA3AF] tabular-nums">/{displayTotal}</span>
+      <div className="flex items-baseline gap-0.5 min-w-0">
+        <span className="font-mono text-lg font-extrabold text-white tabular-nums truncate">{displayActive}</span>
+        <span className="font-mono text-sm text-[#9CA3AF] tabular-nums shrink-0">/{displayTotal}</span>
       </div>
       <span className="text-[10px] text-[#9CA3AF] mt-0.5">在线/注册</span>
     </div>
@@ -98,14 +98,14 @@ function SKUCard({ items }: { items: { productName: string; proportion: number }
     <div
       className={cn(
         "bg-[#121212] border border-[#333333] rounded-lg p-2.5 transition-all duration-300",
-        "hover:border-primary/50 group cursor-default col-span-3"
+        "hover:border-primary/50 group cursor-default col-span-2 md:col-span-4 xl:col-span-3"
       )}
     >
       <div className="flex items-center justify-between mb-2">
         <span className="text-[10px] text-[#9CA3AF]">SKU 占比</span>
         <Package className="w-3 h-3 text-[#9CA3AF]" />
       </div>
-      <div className="grid grid-cols-5 gap-x-3 gap-y-1.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-x-3 gap-y-1.5 max-h-20 overflow-y-auto">
         {items.map((item, i) => {
           const name = item.productName.length > 4 ? item.productName.slice(0, 4) : item.productName;
           const pct = Math.round(item.proportion);
@@ -141,7 +141,7 @@ function RepurchaseCard({ rate }: { rate: number }) {
         <span className="text-[10px] text-[#9CA3AF]">今日复购</span>
         <Users className="w-3 h-3 text-[#9CA3AF]" />
       </div>
-      <div className="font-mono text-lg font-extrabold text-white tabular-nums leading-tight">
+      <div className="font-mono text-lg font-extrabold text-white tabular-nums leading-tight truncate">
         {rate.toFixed(1)}%
       </div>
       <span className="text-[10px] text-[#9CA3AF]">老用户占比</span>
@@ -160,7 +160,7 @@ export function KPIGrid() {
   const skuDistribution = data?.skuDistribution ?? [];
 
   return (
-    <div className="grid grid-cols-8 gap-2">
+    <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2">
       <MerchantCard activeCount={merchantStats.activeCount} totalCount={merchantStats.totalCount} />
       <KPICard
         title="今日营收"

@@ -195,7 +195,7 @@ export function ExceptionMonitor() {
                 className={cn(
                   "relative px-2.5 py-2 rounded text-xs transition-all duration-300 overflow-hidden",
                   bgClass,
-                  index === 0 && "animate-fade-in",
+                  index === 0 && "animate-in fade-in",
                   isClickable && "cursor-pointer hover:brightness-125",
                 )}
               >

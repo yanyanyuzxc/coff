@@ -261,7 +261,7 @@ function StrategyTab() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="bg-[#121212] border-[#333]">
           <CardHeader>
             <CardTitle className="text-base text-foreground flex items-center justify-between">
@@ -450,16 +450,16 @@ function SmartReplenishTab() {
                   </div>
 
                   {isExpanded && (
-                    <div className="border-t border-[#333] p-0">
-                      <table className="w-full text-sm">
+                    <div className="border-t border-[#333] p-0 overflow-x-auto">
+                      <table className="w-full text-sm min-w-[640px]">
                         <thead>
                           <tr className="border-b border-[#333] text-muted-foreground text-xs">
                             <th className="text-left p-3">物料</th>
-                            <th className="text-right p-3">当前库存</th>
-                            <th className="text-right p-3">满载容量</th>
+                            <th className="text-right p-3 whitespace-nowrap">当前库存</th>
+                            <th className="text-right p-3 whitespace-nowrap">满载容量</th>
                             <th className="text-right p-3">缺口</th>
                             <th className="text-right p-3">建议量</th>
-                            <th className="text-right p-3">实际补货量</th>
+                            <th className="text-right p-3 whitespace-nowrap">实际补货量</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -468,10 +468,10 @@ function SmartReplenishTab() {
                             return (
                               <tr key={mat.materialId} className="border-b border-[#222]">
                                 <td className="p-3 text-foreground">{mat.materialName}</td>
-                                <td className="p-3 text-right font-mono text-foreground">{mat.currentQty.toLocaleString()} <span className="text-muted-foreground text-xs">{mat.unitUsage}</span></td>
-                                <td className="p-3 text-right font-mono text-muted-foreground">{mat.fullCapacity.toLocaleString()} <span className="text-xs">{mat.unitUsage}</span></td>
-                                <td className={`p-3 text-right font-mono ${mat.gap > 0 ? "text-yellow-400" : "text-green-400"}`}>{mat.gap > 0 ? mat.gap.toLocaleString() : "0"} <span className="text-muted-foreground text-xs">{mat.unitUsage}</span></td>
-                                <td className="p-3 text-right font-mono text-primary">{mat.suggestedQty.toLocaleString()} <span className="text-muted-foreground text-xs">{mat.unitPurchase}</span></td>
+                                <td className="p-3 text-right font-mono text-foreground whitespace-nowrap">{mat.currentQty.toLocaleString()} <span className="text-muted-foreground text-xs">{mat.unitUsage}</span></td>
+                                <td className="p-3 text-right font-mono text-muted-foreground whitespace-nowrap">{mat.fullCapacity.toLocaleString()} <span className="text-xs">{mat.unitUsage}</span></td>
+                                <td className={`p-3 text-right font-mono whitespace-nowrap ${mat.gap > 0 ? "text-yellow-400" : "text-green-400"}`}>{mat.gap > 0 ? mat.gap.toLocaleString() : "0"} <span className="text-muted-foreground text-xs">{mat.unitUsage}</span></td>
+                                <td className="p-3 text-right font-mono text-primary whitespace-nowrap">{mat.suggestedQty.toLocaleString()} <span className="text-muted-foreground text-xs">{mat.unitPurchase}</span></td>
                                 <td className="p-3 text-right">
                                   <div className="flex items-center justify-end gap-1">
                                     <Input
@@ -621,18 +621,18 @@ function MerchantRequestsTab() {
               </div>
 
               {isExpanded && (
-                <div className="border-t border-[#333] p-0">
+                <div className="border-t border-[#333] p-0 overflow-x-auto">
                   {detailLoading ? (
                     <p className="text-center text-muted-foreground text-sm py-6">加载中...</p>
                   ) : expandedDetail?.items ? (
-                    <table className="w-full text-sm">
+                    <table className="w-full text-sm min-w-[640px]">
                       <thead>
                         <tr className="border-b border-[#333] text-muted-foreground text-xs">
                           <th className="text-left p-3">物料</th>
-                          <th className="text-right p-3">要货量</th>
-                          <th className="text-right p-3">系统理论库存</th>
-                          <th className="text-center p-3">风控</th>
-                          <th className="text-right p-3">{req.status === "pending" ? "批准量 (可修改)" : "批准量"}</th>
+                          <th className="text-right p-3 whitespace-nowrap">要货量</th>
+                          <th className="text-right p-3 whitespace-nowrap">系统理论库存</th>
+                          <th className="text-center p-3 whitespace-nowrap">风控</th>
+                          <th className="text-right p-3 whitespace-nowrap">{req.status === "pending" ? "批准量 (可修改)" : "批准量"}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -641,9 +641,9 @@ function MerchantRequestsTab() {
                           return (
                             <tr key={item.materialId} className="border-b border-[#222]">
                               <td className="p-3 text-foreground">{item.materialName}</td>
-                              <td className="p-3 text-right font-mono text-primary font-bold">{item.requestQty.toLocaleString()} <span className="text-muted-foreground text-xs font-normal">{item.unitPurchase}</span></td>
-                              <td className="p-3 text-right font-mono text-muted-foreground">{item.theoreticalQty?.toLocaleString() ?? "-"}{item.theoreticalQty != null && item.unitUsage ? <span className="text-xs ml-1">{item.unitUsage}</span> : null}</td>
-                              <td className="p-3 text-center">
+                              <td className="p-3 text-right font-mono text-primary font-bold whitespace-nowrap">{item.requestQty.toLocaleString()} <span className="text-muted-foreground text-xs font-normal">{item.unitPurchase}</span></td>
+                              <td className="p-3 text-right font-mono text-muted-foreground whitespace-nowrap">{item.theoreticalQty?.toLocaleString() ?? "-"}{item.theoreticalQty != null && item.unitUsage ? <span className="text-xs ml-1">{item.unitUsage}</span> : null}</td>
+                              <td className="p-3 text-center whitespace-nowrap">
                                 {item.stockpileSuspicion ? (
                                   <Badge variant="outline" className="bg-yellow-500/20 text-yellow-400 border-yellow-500/30 text-xs">
                                     <AlertTriangle className="w-3 h-3 mr-1" />囤货嫌疑
@@ -909,7 +909,8 @@ function AuditTab() {
       {stocktakeItems.length > 0 && (
         <Card className="bg-[#121212] border-[#333]">
           <CardContent className="p-0">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[900px]">
               <thead>
                 <tr className="border-b border-[#333] text-muted-foreground text-xs">
                   <th className="text-left p-3">物料</th>
@@ -933,7 +934,7 @@ function AuditTab() {
                   const excessLoss = diff !== null && diff < 0 ? Math.max(Math.abs(diff) - item.allowedLoss, 0) : 0;
                   return (
                     <tr key={item.materialId} className="border-b border-[#222]">
-                      <td className="p-3 text-foreground">{item.materialName} ({item.unitUsage})</td>
+                      <td className="p-3 text-foreground whitespace-nowrap">{item.materialName} ({item.unitUsage})</td>
                       <td className="p-3 text-right font-mono text-muted-foreground">{item.theoreticalQty.toLocaleString()}</td>
                       <td className="p-3 text-right">
                         <Input
@@ -975,6 +976,7 @@ function AuditTab() {
                 })}
               </tbody>
             </table>
+            </div>
           </CardContent>
         </Card>
       )}

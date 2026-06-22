@@ -144,7 +144,7 @@ export default function OrderCenter() {
         </Popover>
 
         {/* Status filter */}
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {["all", "pending", "paid", "making", "ready", "rider_assigned", "picked_up", "delivered", "completed", "rated", "cancelled"].map((s) => (
             <button
               key={s}
@@ -174,7 +174,7 @@ export default function OrderCenter() {
       </div>
 
       {/* Summary bar */}
-      <div className="flex items-center gap-6 py-2 px-3 bg-card rounded border border-secondary flex-shrink-0 text-xs">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-2 px-3 bg-card rounded border border-secondary flex-shrink-0 text-xs">
         <div>
           <span className="text-muted-foreground">共</span>
           <span className="font-mono font-bold text-foreground ml-1">{summary?.order_count ?? filtered.length}</span>
@@ -224,7 +224,7 @@ export default function OrderCenter() {
             <Loader2 className="w-4 h-4 animate-spin mr-2" /> 加载中...
           </div>
         ) : (
-          <Table>
+          <Table className="min-w-[1100px]">
             <TableHeader>
               <TableRow className="bg-muted/30 hover:bg-muted/30">
                 <TableHead className="text-xs w-[130px]">订单号</TableHead>
@@ -262,8 +262,8 @@ export default function OrderCenter() {
                       <TableCell className="font-mono text-xs py-2 text-muted-foreground">
                         {format(new Date(o.created_at), "MM-dd HH:mm")}
                       </TableCell>
-                      <TableCell className="text-xs py-2 text-muted-foreground max-w-[180px] truncate" title={itemsSummary}>
-                        {itemsSummary || "-"}
+                      <TableCell className="text-xs py-2 text-muted-foreground" title={itemsSummary}>
+                        <div className="max-w-[180px] truncate">{itemsSummary || "-"}</div>
                       </TableCell>
                       <TableCell className="font-mono text-xs py-2 text-right text-success">
                         ¥{Number(o.total_amount).toFixed(2)}
