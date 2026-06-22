@@ -830,27 +830,6 @@ export interface UpdateSupplyMaterialRequest {
   supplier?: string
 }
 
-export interface SkuShareConfigResponse {
-  productId?: string
-  productName?: string
-  price?: number
-  shareMode?: string      // 'RATE' | 'FIXED_AMOUNT'
-  shareRate?: number      // 0~1，shareMode=RATE 时有值
-  shareAmount?: number    // 元，shareMode=FIXED_AMOUNT 时有值
-  updatedAt?: string
-}
-
-export interface SkuShareConfigListResponse {
-  total?: number
-  items?: SkuShareConfigResponse[]
-}
-
-export interface SetSkuShareRequest {
-  shareMode: string       // 'RATE' | 'FIXED_AMOUNT'
-  shareRate?: number      // 0~1
-  shareAmount?: number    // 元，>=0
-}
-
 // ---------------------------------------------------------------------------
 // Supply Chain — HQ Inventory
 // ---------------------------------------------------------------------------

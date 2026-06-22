@@ -26,6 +26,7 @@ import SupplyCompensations from "./pages/SupplyCompensations";
 import Marketing from "./pages/Marketing";
 import Finance from "./pages/Finance";
 import OrderCenter from "./pages/OrderCenter";
+import Deposits from "./pages/Deposits";
 import AfterSaleReview from "./pages/AfterSaleReview";
 import MerchantAppeal from "./pages/MerchantAppeal";
 import SettingsPage from "./pages/SettingsPage";
@@ -77,6 +78,7 @@ const App = () => (
           <Route path="/supply/compensations" element={<ProtectedPage><SupplyCompensations /></ProtectedPage>} />
           <Route path="/marketing" element={<ProtectedPage><Marketing /></ProtectedPage>} />
           <Route path="/finance" element={<ProtectedPage><Finance /></ProtectedPage>} />
+          <Route path="/deposits" element={<ProtectedPage><Deposits /></ProtectedPage>} />
           <Route path="/settings" element={<ProtectedPage><SettingsPage /></ProtectedPage>} />
           <Route path="/orders" element={<ProtectedPage><OrderCenter /></ProtectedPage>} />
           <Route path="/after-sales" element={<Navigate to="/after-sales/review" replace />} />

@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { Settings, Percent, MapPin, AlertTriangle, Truck } from 'lucide-react'
+import { Settings, Coins, MapPin, AlertTriangle, Truck } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { SkuSharePanel } from '@/components/settings/SkuSharePanel'
+import { FundConfigPanel } from '@/components/settings/FundConfigPanel'
 import { ServiceRadiusPanel } from '@/components/settings/ServiceRadiusPanel'
 import { DosThresholdPanel } from '@/components/settings/DosThresholdPanel'
 import { UuEscalationPanel } from '@/components/settings/UuEscalationPanel'
 
 const NAV_ITEMS = [
-  { id: 'sku-share', label: 'SKU 分成配置', icon: Percent },
+  { id: 'fund-config', label: '资金分账配置', icon: Coins },
   { id: 'service-radius', label: '服务距离设置', icon: MapPin },
   { id: 'dos-threshold', label: 'DoS 阈值设置', icon: AlertTriangle },
   { id: 'uu-escalation', label: 'UU 配送异常阈值', icon: Truck },
@@ -16,7 +16,7 @@ const NAV_ITEMS = [
 type NavId = (typeof NAV_ITEMS)[number]['id']
 
 export default function SettingsPage() {
-  const [activeNav, setActiveNav] = useState<NavId>('sku-share')
+  const [activeNav, setActiveNav] = useState<NavId>('fund-config')
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
@@ -49,7 +49,7 @@ export default function SettingsPage() {
 
         {/* 右侧内容面板 */}
         <div className="flex-1 overflow-hidden">
-          {activeNav === 'sku-share' && <SkuSharePanel />}
+          {activeNav === 'fund-config' && <FundConfigPanel />}
           {activeNav === 'service-radius' && <ServiceRadiusPanel />}
           {activeNav === 'dos-threshold' && <DosThresholdPanel />}
           {activeNav === 'uu-escalation' && <UuEscalationPanel />}
