@@ -6,7 +6,7 @@ Supabase/Mock 数据层 → Spring Boot REST API 迁移**已全部完成**，现
 
 ## 待办
 
-⬜ 履约费 `supply_service_fee_per_cup`：后端 `SystemSettings` DTO 未暴露该字段，前端「资金分账配置」面板暂未维护，待后端补字段后接入。
+（暂无）
 
 ## 图例
 

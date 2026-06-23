@@ -13,6 +13,8 @@ export interface SystemSettingsResponse {
   // ===== 资金流分账模型（Model A）新增配置 =====
   /** 单杯制作费（元/杯）= 商家固定单杯分成 */
   makingFeePerCup: number | null
+  /** 供应链供货服务费（履约费，元/杯）：供应链物料供价 = BOM 物料成本 + 本值 × 杯数 */
+  supplyServiceFeePerCup: number | null
   /** 收付通分账比例上限（0~1） */
   profitShareRatioCap: number | null
   /** 商家履约保证金额度（元） */
@@ -35,6 +37,7 @@ export interface UpdateSystemSettingsRequest {
   uuDriverCancelThreshold?: number
   // ===== 资金流分账模型（Model A）新增配置 =====
   makingFeePerCup?: number
+  supplyServiceFeePerCup?: number
   profitShareRatioCap?: number
   depositRequiredAmount?: number
   depositLowThreshold?: number

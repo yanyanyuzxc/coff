@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Loader2, Info, Coffee, Percent, ShieldCheck, CalendarClock } from 'lucide-react'
+import { Loader2, Info, Coffee, Truck, Percent, ShieldCheck, CalendarClock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -33,6 +33,7 @@ export function FundConfigPanel() {
   const isPending = updateMutation.isPending
 
   const [makingFee, setMakingFee] = useState('')
+  const [supplyServiceFee, setSupplyServiceFee] = useState('')
   const [ratioCap, setRatioCap] = useState('') // 百分比展示（0~100），提交时 /100 转 0~1
   const [depositRequired, setDepositRequired] = useState('')
   const [depositLow, setDepositLow] = useState('')
@@ -41,6 +42,9 @@ export function FundConfigPanel() {
   useEffect(() => {
     if (data) {
       setMakingFee(data.makingFeePerCup != null ? String(data.makingFeePerCup) : '')
+      setSupplyServiceFee(
+        data.supplyServiceFeePerCup != null ? String(data.supplyServiceFeePerCup) : '',
+      )
       setRatioCap(
         data.profitShareRatioCap != null
           ? String(Math.round(data.profitShareRatioCap * 1000) / 10)
@@ -56,6 +60,11 @@ export function FundConfigPanel() {
     const fee = parseFloat(makingFee)
     if (isNaN(fee) || fee < 0 || fee > 1000) {
       toast.error('单杯制作费须在 0 ~ 1000 元之间')
+      return false
+    }
+    const supplyFee = parseFloat(supplyServiceFee)
+    if (isNaN(supplyFee) || supplyFee < 0 || supplyFee > 1000) {
+      toast.error('供货服务费须在 0 ~ 1000 元之间')
       return false
     }
     const cap = parseFloat(ratioCap)
@@ -90,6 +99,7 @@ export function FundConfigPanel() {
     const body: UpdateSystemSettingsRequest = {
       serviceRadiusMeters: data?.serviceRadiusMeters ?? 20000,
       makingFeePerCup: parseFloat(makingFee),
+      supplyServiceFeePerCup: parseFloat(supplyServiceFee),
       profitShareRatioCap: Math.round((parseFloat(ratioCap) / 100) * 10000) / 10000,
       depositRequiredAmount: parseFloat(depositRequired),
       depositLowThreshold: parseFloat(depositLow),
@@ -106,7 +116,7 @@ export function FundConfigPanel() {
       <div>
         <h2 className="text-sm font-semibold text-foreground">资金分账配置</h2>
         <p className="text-xs text-muted-foreground mt-0.5">
-          维护分账模型核心参数：单杯制作费=商家固定分成；分账比例上限须与微信收付通侧授予值一致；保证金参数控制商家履约押金与补缴提醒
+          维护分账模型核心参数：单杯制作费=商家固定分成；供货服务费=供应链每杯履约费（计入物料供价）；分账比例上限须与微信收付通侧授予值一致；保证金参数控制商家履约押金与补缴提醒
         </p>
       </div>
 
@@ -145,6 +155,37 @@ export function FundConfigPanel() {
                 </div>
                 <p className="text-xs text-muted-foreground mt-1.5">
                   商家分成 = 杯数 × 本值（统一口径，分账时解冻归商家）
+                </p>
+              </div>
+            </div>
+
+            {/* 供货服务费（履约费） */}
+            <div className="flex items-start gap-4">
+              <div className="flex-shrink-0 mt-0.5 w-8 h-8 rounded-md bg-orange-500/10 flex items-center justify-center">
+                <Truck className="w-4 h-4 text-orange-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <label className="text-xs text-muted-foreground mb-1.5 block">
+                  供货服务费（履约费）
+                </label>
+                <div className="relative w-48">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={1000}
+                    step={0.1}
+                    value={supplyServiceFee}
+                    onChange={(e) => setSupplyServiceFee(e.target.value)}
+                    disabled={isPending}
+                    placeholder="0.30"
+                    className="h-8 text-sm font-mono pr-12 bg-background border-border focus-visible:ring-primary/50"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
+                    元/杯
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1.5">
+                  供应链物料供价 = BOM 物料成本 + 本值 × 杯数（分账给供应链）
                 </p>
               </div>
             </div>
