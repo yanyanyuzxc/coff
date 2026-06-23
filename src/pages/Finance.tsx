@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { Wallet, ArrowDownLeft, ArrowUpRight, Building2 } from "lucide-react";
+import { Wallet, ArrowDownLeft, ArrowUpRight, Building2, Gift } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FinanceKPIRow } from "@/components/finance/FinanceKPIRow";
 import { FundFlowPanel } from "@/components/finance/FundFlowPanel";
 import { OperationTrendChart } from "@/components/finance/OperationTrendChart";
 import { SettlementStream } from "@/components/finance/SettlementStream";
+import { HqGiftBillStream } from "@/components/finance/HqGiftBillStream";
 import { FundPoolPanel } from "@/components/finance/FundPoolPanel";
 import { PayablesPanel } from "@/components/finance/PayablesPanel";
 
-type TabType = "overview" | "settlement";
+type TabType = "overview" | "settlement" | "hqGift";
 
 export default function Finance() {
   const [activeTab, setActiveTab] = useState<TabType>("overview");
@@ -41,7 +42,19 @@ export default function Finance() {
           <Building2 className="w-4 h-4" />
           <span>门店结算</span>
         </button>
-        
+        <button
+          onClick={() => setActiveTab("hqGift")}
+          className={cn(
+            "flex items-center gap-2 px-3 py-1.5 rounded text-sm transition-all",
+            activeTab === "hqGift"
+              ? "bg-primary/20 text-primary border border-primary/30"
+              : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+          )}
+        >
+          <Gift className="w-4 h-4" />
+          <span>总部赠饮账单</span>
+        </button>
+
         {/* 右侧状态指示 */}
         <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-1.5">
@@ -83,10 +96,15 @@ export default function Finance() {
             </div>
           </div>
         </>
-      ) : (
+      ) : activeTab === "settlement" ? (
         /* 门店结算视图 */
         <div className="flex-1 min-h-0">
           <SettlementStream />
+        </div>
+      ) : (
+        /* 总部赠饮原物料账单视图 */
+        <div className="flex-1 min-h-0">
+          <HqGiftBillStream />
         </div>
       )}
     </div>

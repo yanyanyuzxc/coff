@@ -155,6 +155,82 @@ export function useSettlements(periodStart: string, periodEnd: string, status: s
   };
 }
 
+/** 《总部营销赠饮原物料账单》单据明细（契约 §2.5）。金额单位：元。 */
+export interface HqGiftBillItem {
+  orderId: string;
+  orderNumber: string;
+  storeId: string;
+  storeName: string;
+  createdAt: string;
+  cups: number;
+  /** 是否下单补差垫资单（is_hq_subsidized=TRUE） */
+  isHqSubsidized: boolean;
+  /** 定责标签，platform 时为售后平台兜底；纯补差单可能为 null */
+  claimResponsibility: string | null;
+  /** 来源：subsidy=下单补差 / platform_fallback=售后平台兜底 / both=两者皆是 */
+  sourceType: "subsidy" | "platform_fallback" | "both";
+  bomMaterialCost: number;
+  packagingCost: number;
+  /** 原物料合计 = BOM 物料 + 包材 */
+  materialCost: number;
+  hqSubsidyAmount: number;
+}
+
+/** 赠饮账单整周期汇总（非当前页）。 */
+export interface HqGiftBillSummary {
+  orderCount: number;
+  subsidyOrderCount: number;
+  platformFallbackOrderCount: number;
+  totalCups: number;
+  bomMaterialCost: number;
+  packagingCost: number;
+  totalMaterialCost: number;
+  hqSubsidyAmount: number;
+}
+
+const EMPTY_HQ_GIFT_SUMMARY: HqGiftBillSummary = {
+  orderCount: 0,
+  subsidyOrderCount: 0,
+  platformFallbackOrderCount: 0,
+  totalCups: 0,
+  bomMaterialCost: 0,
+  packagingCost: 0,
+  totalMaterialCost: 0,
+  hqSubsidyAmount: 0,
+};
+
+/** GET /finance/hq-gift-material-bill */
+export function useHqGiftMaterialBill(
+  periodStart: string,
+  periodEnd: string,
+  page: number,
+  pageSize: number,
+) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["finance", "hq-gift-material-bill", periodStart, periodEnd, page, pageSize],
+    enabled: !!periodStart && !!periodEnd,
+    queryFn: () =>
+      request.get<{
+        periodStart: string;
+        periodEnd: string;
+        summary: HqGiftBillSummary;
+        total: number;
+        page: number;
+        pageSize: number;
+        items: HqGiftBillItem[];
+      }>("/finance/hq-gift-material-bill", {
+        params: { periodStart, periodEnd, page, pageSize },
+      }),
+  });
+
+  return {
+    items: data?.items ?? [],
+    summary: data?.summary ?? EMPTY_HQ_GIFT_SUMMARY,
+    total: data?.total ?? 0,
+    loading: isLoading,
+  };
+}
+
 /** POST /finance/settlements/{settlementId}/confirm */
 export function useConfirmSettlement() {
   const queryClient = useQueryClient();
