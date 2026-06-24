@@ -45,6 +45,7 @@ const reasonMap: Record<string, { label: string; class: string }> = {
   DRIVER_CANCEL_EXCEED: { label: "骑手取消超限", class: "bg-destructive/15 text-destructive border-destructive/30" },
   DISPATCH_TIMEOUT: { label: "派单超时", class: "bg-orange-400/15 text-orange-400 border-orange-400/30" },
   UU_DISPATCH_FAILED: { label: "UU派单失败", class: "bg-yellow-400/15 text-yellow-400 border-yellow-400/30" },
+  OBSERVE_TIMEOUT: { label: "观察超时未派出", class: "bg-rose-500/15 text-rose-500 border-rose-500/30" },
 };
 
 // ─── 订单状态映射（复用订单中心口径）────────────────────────
@@ -92,8 +93,8 @@ const directActions: {
     label: "继续观察",
     icon: Eye,
     btnClass: "border-primary/40 text-primary hover:bg-primary/10",
-    confirmTitle: "确认继续观察？",
-    confirmDesc: "将该升级单标记为已处置并继续等待派单，订单状态保持不变。",
+    confirmTitle: "确认重新投递并继续观察？",
+    confirmDesc: "未发出骑手的单将重新发起投递，若再次失败会自动重新升级回此列表；已发出 UU 的单则保持等待。订单状态不变。",
     confirmClass: "bg-primary hover:bg-primary/90 text-primary-foreground",
   },
 ];
