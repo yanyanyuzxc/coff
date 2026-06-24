@@ -27,7 +27,6 @@ import Marketing from "./pages/Marketing";
 import Finance from "./pages/Finance";
 import OrderCenter from "./pages/OrderCenter";
 import EscalationCenter from "./pages/EscalationCenter";
-import Deposits from "./pages/Deposits";
 import AfterSaleReview from "./pages/AfterSaleReview";
 import MerchantAppeal from "./pages/MerchantAppeal";
 import SettingsPage from "./pages/SettingsPage";
@@ -79,13 +78,16 @@ const App = () => (
           <Route path="/supply/compensations" element={<ProtectedPage><SupplyCompensations /></ProtectedPage>} />
           <Route path="/marketing" element={<ProtectedPage><Marketing /></ProtectedPage>} />
           <Route path="/finance" element={<ProtectedPage><Finance /></ProtectedPage>} />
-          <Route path="/deposits" element={<ProtectedPage><Deposits /></ProtectedPage>} />
+          {/* 保证金台账已并入财务模块（总部赠饮账单右侧 Tab），旧路由重定向 */}
+          <Route path="/deposits" element={<Navigate to="/finance" replace />} />
           <Route path="/settings" element={<ProtectedPage><SettingsPage /></ProtectedPage>} />
           <Route path="/orders" element={<ProtectedPage><OrderCenter /></ProtectedPage>} />
-          <Route path="/escalations" element={<ProtectedPage><EscalationCenter /></ProtectedPage>} />
+          {/* 待处置升级单已并入售后与客诉模块第三 Tab，旧路由重定向 */}
+          <Route path="/escalations" element={<Navigate to="/after-sales/escalations" replace />} />
           <Route path="/after-sales" element={<Navigate to="/after-sales/review" replace />} />
           <Route path="/after-sales/review" element={<ProtectedPage><AfterSaleReview /></ProtectedPage>} />
           <Route path="/after-sales/appeals" element={<ProtectedPage><MerchantAppeal /></ProtectedPage>} />
+          <Route path="/after-sales/escalations" element={<ProtectedPage><EscalationCenter /></ProtectedPage>} />
 
           <Route path="*" element={<NotFound />} />
         </Routes>

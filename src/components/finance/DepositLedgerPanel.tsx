@@ -60,7 +60,7 @@ function fmtDateTime(s: string | null): string {
   })
 }
 
-export default function Deposits() {
+export function DepositLedgerPanel() {
   const { stores, loading: storesLoading } = useStores()
   const [keyword, setKeyword] = useState('')
   const [selectedId, setSelectedId] = useState<string>('')
@@ -95,11 +95,10 @@ export default function Deposits() {
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
-      {/* 页头 */}
-      <div className="flex items-center gap-3 mb-4 flex-shrink-0">
-        <Wallet className="w-5 h-5 text-primary" />
-        <h1 className="text-lg font-semibold text-foreground">保证金台账</h1>
-        <span className="text-xs text-muted-foreground">商家履约保证金余额 / 扣减记录 / 退还审批</span>
+      {/* 面板说明（标题由财务 Tab 提供） */}
+      <div className="flex items-center gap-2 mb-3 flex-shrink-0 text-xs text-muted-foreground">
+        <Wallet className="w-4 h-4 text-primary" />
+        商家履约保证金余额 / 扣减记录 / 退还审批
       </div>
 
       <div className="flex flex-1 gap-4 overflow-hidden">

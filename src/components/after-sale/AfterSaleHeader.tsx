@@ -5,9 +5,10 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { key: "review", label: "售后与客诉审核", to: "/after-sales/review" },
   { key: "appeals", label: "商家客诉申诉处理", to: "/after-sales/appeals" },
+  { key: "escalations", label: "待处置升级单", to: "/after-sales/escalations" },
 ] as const;
 
-export function AfterSaleHeader({ active }: { active: "review" | "appeals" }) {
+export function AfterSaleHeader({ active }: { active: "review" | "appeals" | "escalations" }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">

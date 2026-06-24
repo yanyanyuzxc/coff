@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import {
-  ArrowLeft,
   Loader2,
   RefreshCw,
   RotateCcw,
@@ -10,6 +8,7 @@ import {
   AlertTriangle,
   CheckCircle2,
 } from "lucide-react";
+import { AfterSaleHeader } from "@/components/after-sale/AfterSaleHeader";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -100,7 +99,6 @@ const directActions: {
 ];
 
 export default function EscalationCenter() {
-  const navigate = useNavigate();
   const { data, isLoading, isError, isFetching, refetch } = useEscalations();
   const resolve = useResolveEscalation();
 
@@ -153,19 +151,13 @@ export default function EscalationCenter() {
 
   return (
     <div className="h-full flex flex-col gap-2">
-      {/* Header */}
+      <AfterSaleHeader active="escalations" />
+
+      {/* 子栏：说明 + 待处置计数 + 刷新 */}
       <div className="flex items-center gap-3 flex-shrink-0">
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(-1)}>
-          <ArrowLeft className="w-4 h-4" />
-        </Button>
-        <div className="flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 text-warning" />
-          <div>
-            <h1 className="text-base font-semibold">待处置升级单</h1>
-            <p className="text-xs text-muted-foreground">
-              升级人工客服、尚未处置的配送异常订单
-            </p>
-          </div>
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <AlertTriangle className="w-3.5 h-3.5 text-warning" />
+          升级人工客服、尚未处置的配送异常订单
         </div>
         <div className="ml-auto flex items-center gap-2">
           <div className="text-xs text-muted-foreground">

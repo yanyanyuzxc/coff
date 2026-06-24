@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { Wallet, ArrowDownLeft, ArrowUpRight, Building2, Gift } from "lucide-react";
+import { Wallet, ArrowDownLeft, ArrowUpRight, Building2, Gift, PiggyBank } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FinanceKPIRow } from "@/components/finance/FinanceKPIRow";
 import { FundFlowPanel } from "@/components/finance/FundFlowPanel";
 import { OperationTrendChart } from "@/components/finance/OperationTrendChart";
 import { SettlementStream } from "@/components/finance/SettlementStream";
 import { HqGiftBillStream } from "@/components/finance/HqGiftBillStream";
+import { DepositLedgerPanel } from "@/components/finance/DepositLedgerPanel";
 import { FundPoolPanel } from "@/components/finance/FundPoolPanel";
 import { PayablesPanel } from "@/components/finance/PayablesPanel";
 
-type TabType = "overview" | "settlement" | "hqGift";
+type TabType = "overview" | "settlement" | "hqGift" | "deposits";
 
 export default function Finance() {
   const [activeTab, setActiveTab] = useState<TabType>("overview");
@@ -53,6 +54,18 @@ export default function Finance() {
         >
           <Gift className="w-4 h-4" />
           <span>总部赠饮账单</span>
+        </button>
+        <button
+          onClick={() => setActiveTab("deposits")}
+          className={cn(
+            "flex items-center gap-2 px-3 py-1.5 rounded text-sm transition-all",
+            activeTab === "deposits"
+              ? "bg-primary/20 text-primary border border-primary/30"
+              : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+          )}
+        >
+          <PiggyBank className="w-4 h-4" />
+          <span>保证金台账</span>
         </button>
 
         {/* 右侧状态指示 */}
@@ -101,10 +114,15 @@ export default function Finance() {
         <div className="flex-1 min-h-0">
           <SettlementStream />
         </div>
-      ) : (
+      ) : activeTab === "hqGift" ? (
         /* 总部赠饮原物料账单视图 */
         <div className="flex-1 min-h-0">
           <HqGiftBillStream />
+        </div>
+      ) : (
+        /* 保证金台账视图 */
+        <div className="flex-1 min-h-0">
+          <DepositLedgerPanel />
         </div>
       )}
     </div>

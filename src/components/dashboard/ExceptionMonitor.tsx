@@ -67,7 +67,7 @@ export function ExceptionMonitor() {
   const handleAlertClick = (alert: AlertItem) => {
     if (alert.type !== "delivery_escalation") return;
     // 配送升级预警跳转「待处置升级单」面板进行处置
-    navigate("/escalations");
+    navigate("/after-sales/escalations");
   };
 
   const alerts = useMemo(
