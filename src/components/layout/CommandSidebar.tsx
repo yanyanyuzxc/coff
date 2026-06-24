@@ -9,6 +9,7 @@ import {
   PiggyBank,
   Settings,
   MessageSquareWarning,
+  Car,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -27,6 +28,7 @@ const menuItems = [
   { path: "/finance", label: "财务", icon: Wallet },
   { path: "/deposits", label: "保证金台账", icon: PiggyBank },
   { path: "/after-sales/review", label: "售后与客诉", icon: MessageSquareWarning, match: "/after-sales" },
+  { path: "/escalations", label: "待处置升级单", icon: Car },
   { path: "/settings", label: "设置", icon: Settings },
 ];
 

@@ -56,11 +56,6 @@ const TYPE_LABELS: Record<AlertItem["type"], string> = {
   delivery_escalation: "配送升级",
 };
 
-function extractOrderNo(detail: string): string | null {
-  const m = detail.match(/订单\s+([A-Za-z0-9-]+)/);
-  return m ? m[1] : null;
-}
-
 export function ExceptionMonitor() {
   const { data } = useDashboardAlerts();
   const navigate = useNavigate();
@@ -71,12 +66,8 @@ export function ExceptionMonitor() {
 
   const handleAlertClick = (alert: AlertItem) => {
     if (alert.type !== "delivery_escalation") return;
-    const orderNo = extractOrderNo(alert.detail);
-    if (orderNo) {
-      navigate(`/orders?keyword=${encodeURIComponent(orderNo)}`);
-    } else {
-      navigate("/orders");
-    }
+    // 配送升级预警跳转「待处置升级单」面板进行处置
+    navigate("/escalations");
   };
 
   const alerts = useMemo(
