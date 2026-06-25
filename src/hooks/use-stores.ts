@@ -469,10 +469,3 @@ export function useRejectApplication() {
     },
   })
 }
-
-// ─── 工具函数 ────────────────────────────────────────────────────────
-
-export function getRandomStoreName(stores: StoreData[]): string {
-  if (stores.length === 0) return '门店'
-  return stores[Math.floor(Math.random() * stores.length)].name
-}

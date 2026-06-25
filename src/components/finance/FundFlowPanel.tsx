@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCashflowData } from "@/hooks/use-finance";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";

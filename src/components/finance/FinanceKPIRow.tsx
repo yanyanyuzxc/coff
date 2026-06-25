@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DollarSign, TrendingUp, TrendingDown, Package, Percent, CreditCard, Ticket, Coffee } from "lucide-react";
+import { DollarSign, TrendingUp, TrendingDown, Package, Percent, CreditCard } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFinanceSummary, usePayables } from "@/hooks/use-finance";
 

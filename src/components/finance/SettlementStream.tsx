@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Building2, CheckCircle, Clock, Wallet, FileText, Download, Filter, CalendarDays, ChevronDown, ChevronUp, Receipt } from "lucide-react";
+import { Building2, Download, CalendarDays, ChevronDown, ChevronUp, Receipt } from "lucide-react";
 import { format } from "date-fns";
 import { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";

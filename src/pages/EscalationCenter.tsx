@@ -49,13 +49,15 @@ const reasonMap: Record<string, { label: string; class: string }> = {
 };
 
 // ─── 订单状态映射（复用订单中心口径）────────────────────────
+// picked_up / delivering 同为「配送中」，共用一份徽章定义
+const DELIVERING_BADGE = { label: "配送中", class: "bg-purple-400/15 text-purple-400 border-purple-400/30" };
 const statusMap: Record<string, { label: string; class: string }> = {
   paid: { label: "已支付", class: "bg-yellow-400/15 text-yellow-400 border-yellow-400/30" },
   making: { label: "制作中", class: "bg-blue-400/15 text-blue-400 border-blue-400/30" },
   ready: { label: "待取餐", class: "bg-cyan-400/15 text-cyan-400 border-cyan-400/30" },
   rider_assigned: { label: "已派单", class: "bg-indigo-400/15 text-indigo-400 border-indigo-400/30" },
-  picked_up: { label: "配送中", class: "bg-purple-400/15 text-purple-400 border-purple-400/30" },
-  delivering: { label: "配送中", class: "bg-purple-400/15 text-purple-400 border-purple-400/30" },
+  picked_up: DELIVERING_BADGE,
+  delivering: DELIVERING_BADGE,
   delivered: { label: "已送达", class: "bg-success/15 text-success border-success/30" },
   refunding: { label: "退款中", class: "bg-destructive/15 text-destructive border-destructive/30" },
 };
