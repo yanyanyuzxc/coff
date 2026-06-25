@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Gift, CalendarDays, Coffee, Package, FlaskConical, Coins, Info } from "lucide-react";
 import { format } from "date-fns";
+import { getLastWeekDates } from "@/lib/date";
 import { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { useHqGiftMaterialBill, type HqGiftBillItem } from "@/hooks/use-finance";
@@ -22,17 +23,6 @@ const sourceConfig: Record<HqGiftBillItem["sourceType"], { label: string; classN
   platform_fallback: { label: "平台兜底", className: "text-blue-400 bg-blue-400/10 border-blue-400/30" },
   both: { label: "补差+兜底", className: "text-amber-400 bg-amber-400/10 border-amber-400/30" },
 };
-
-/** 默认周期：上一个完整自然周（周日~周六），与门店结算保持一致。 */
-function getLastWeekDates() {
-  const today = new Date();
-  const dayOfWeek = today.getDay();
-  const endDate = new Date(today);
-  endDate.setDate(today.getDate() - dayOfWeek);
-  const startDate = new Date(endDate);
-  startDate.setDate(endDate.getDate() - 6);
-  return { start: startDate, end: endDate };
-}
 
 function fmtCurrency(value: number): string {
   return `¥${(value ?? 0).toFixed(2)}`;

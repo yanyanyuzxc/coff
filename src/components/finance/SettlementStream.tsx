@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { Building2, Download, CalendarDays, ChevronDown, ChevronUp, Receipt } from "lucide-react";
 import { format } from "date-fns";
+import { getLastWeekDates } from "@/lib/date";
 import { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { useSettlements, useConfirmSettlement, type Settlement } from "@/hooks/use-finance";
@@ -16,16 +17,6 @@ const statusConfig: Record<string, { label: string; color: string; bg: string }>
   pending: { label: "待结算", color: "text-orange-400", bg: "bg-orange-400/10" },
   completed: { label: "已结算", color: "text-success", bg: "bg-success/10" },
 };
-
-function getLastWeekDates() {
-  const today = new Date();
-  const dayOfWeek = today.getDay();
-  const endDate = new Date(today);
-  endDate.setDate(today.getDate() - dayOfWeek);
-  const startDate = new Date(endDate);
-  startDate.setDate(endDate.getDate() - 6);
-  return { start: startDate, end: endDate };
-}
 
 export function SettlementStream() {
   const lastWeek = getLastWeekDates();

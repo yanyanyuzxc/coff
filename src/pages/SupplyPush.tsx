@@ -44,7 +44,7 @@ export default function SupplyPush() {
         materials: store.materials
           .map((mat) => ({
             materialId: mat.materialId,
-            finalQty: editedQty[store.storeId]?.[mat.materialId] ?? mat.finalQty,
+            finalQty: getFinalQty(store.storeId, mat.materialId, mat.finalQty),
           }))
           .filter((m) => m.finalQty > 0),
       }))

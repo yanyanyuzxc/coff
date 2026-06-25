@@ -1,16 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import request, { ERROR_CODES, isApiError } from '@/lib/request'
-
-async function withConcurrencyRetry<T>(fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn()
-  } catch (err) {
-    if (isApiError(err) && err.code === ERROR_CODES.CONCURRENT_CONFLICT) {
-      return await fn()
-    }
-    throw err
-  }
-}
+import request from '@/lib/request'
+import { withConcurrencyRetry } from '@/lib/concurrency'
 
 export interface InventoryAdjustmentLog {
   id: string

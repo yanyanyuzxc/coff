@@ -2,9 +2,7 @@ import { ArrowUpRight, Package, Store, Truck, Cpu, Ticket, MoreHorizontal } from
 import { usePayables } from "@/hooks/use-finance";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-
-const FREIGHT_TOOLTIP =
-  "UU 平台净支出 = 改派补贴（商家拒接/超时未接时平台为新商家承担的运费差额）+ 平台承担的 UU 取消手续费。商家承担的取消费通过结算扣回，不计入此项。";
+import { FREIGHT_TOOLTIP } from "@/lib/finance-copy";
 
 interface PayableItemProps {
   icon: React.ReactNode;
